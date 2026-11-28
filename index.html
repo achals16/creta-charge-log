@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Charge Log</title>
+<meta name="description" content="Offline charge and battery health log for a Hyundai Creta Electric.">
+<meta name="theme-color" content="#0B7D86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Charge Log">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* Layout: single column, instrument-cluster style. Health strip, quick-log form (charge or SoH), charts, history, backup. */
+:root{
+  --bg:#F2F5F6; --surface:#FFFFFF; --ink:#13232C; --muted:#5A6B74; --line:#D9E1E4;
+  --ac:#0B7D86; --ac-soft:#DDF0F1; --dc:#B8621A; --dc-soft:#F7E6D6; --soh:#5B57A8; --soh-soft:#E7E6F6;
+  --good:#2E7D4F; --warn:#A86A00; --bad:#B3362E;
+  --warn-soft:#FBF0D8; --bad-soft:#F8E0DE;
+  --display:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0E171C; --surface:#152229; --ink:#E4ECEF; --muted:#93A4AC; --line:#26363E;
+  --ac:#3FB6BF; --ac-soft:#173A3E; --dc:#E59A55; --dc-soft:#3D2A19; --soh:#A19DF0; --soh-soft:#25243F;
+  --good:#5EC28A; --warn:#E2B04A; --bad:#EE7A70;
+  --warn-soft:#3A2F14; --bad-soft:#3E1E1B; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:1.9rem;line-height:1.1}
+h2{font-size:1.2rem}
+.sub{color:var(--muted);margin:4px 0 0;font-size:.9rem}
+.eyebrow{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.status{font-size:.85rem;color:var(--muted)}
+.status.err{color:var(--bad)}
+.status.ok{color:var(--good)}
+
+/* Health */
+.health{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.chk{border-radius:10px;padding:12px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:4px;border-left:4px solid var(--line)}
+.chk .val{font-family:var(--display);font-size:1.55rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.chk .lbl{font-size:.8rem;color:var(--muted)}
+.chk .hint{font-size:.78rem}
+.chk.good{border-left-color:var(--good)} .chk.good .hint{color:var(--good)}
+.chk.warn{border-left-color:var(--warn);background:var(--warn-soft)} .chk.warn .hint{color:var(--warn)}
+.chk.bad{border-left-color:var(--bad);background:var(--bad-soft)} .chk.bad .hint{color:var(--bad)}
+.chk.info .hint{color:var(--muted)}
+
+/* Tabs + segmented controls */
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:10px;padding:3px;gap:3px}
+.tabs button{font:inherit;font-weight:600;font-size:.9rem;border:0;border-radius:8px;padding:8px;background:transparent;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+form{display:flex;flex-direction:column;gap:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:block;border:1px solid var(--line);border-radius:8px;padding:10px 4px;text-align:center;cursor:pointer;font-weight:600;font-size:.88rem;background:var(--bg)}
+.seg input:focus-visible+label{outline:2px solid var(--ac);outline-offset:2px}
+.seg input[value="ac_home"]:checked+label,.seg input[value="ac_public"]:checked+label{background:var(--ac-soft);border-color:var(--ac);color:var(--ac)}
+.seg input[value="dc"]:checked+label{background:var(--dc-soft);border-color:var(--dc);color:var(--dc)}
+.soc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.socbox{display:flex;flex-direction:column;gap:6px;min-width:0}
+.big{font-family:var(--display);font-size:2.2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{font:inherit;font-size:.82rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field span{font-size:.8rem;color:var(--muted);font-weight:500}
+.field textarea{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0;resize:vertical}
+.scan{border:1px dashed var(--ac);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--ac-soft)}
+.scan .field textarea{background:var(--surface)}
+.scan.soh{border-color:var(--soh);background:var(--soh-soft)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.8rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.miss{font-weight:400;color:var(--muted)}
+.extra{font-size:.82rem;color:var(--muted)}
+.field input,.field select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+.field input:focus-visible,.field select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.preview{font-size:.85rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 10px}
+.preview b{color:var(--ink)}
+.warnline{color:var(--warn);font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:600;padding:11px 18px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}
+.btn.soh{background:var(--soh);border-color:var(--soh)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.danger{background:var(--bad);border-color:var(--bad)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:default}
+details summary{cursor:pointer;font-weight:600;font-size:.9rem}
+
+/* Charts */
+.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.chartbox svg{display:block}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* Lists */
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.item:first-child{border-top:0}
+.pill{font-size:.68rem;font-weight:700;letter-spacing:.05em;padding:3px 7px;border-radius:5px;text-transform:uppercase;white-space:nowrap}
+.pill.ac{background:var(--ac-soft);color:var(--ac)} .pill.dc{background:var(--dc-soft);color:var(--dc)} .pill.soh{background:var(--soh-soft);color:var(--soh)}
+.item .main{min-width:0}
+.item .head{font-family:var(--display);font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+.item .meta{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.flag{font-size:.72rem;padding:1px 6px;border-radius:4px;background:var(--warn-soft);color:var(--warn)}
+.acts{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.link{font:inherit;font-size:.82rem;background:none;border:0;color:var(--ac);cursor:pointer;padding:2px}
+.link.del{color:var(--bad)}
+.empty{color:var(--muted);text-align:center;padding:20px 8px;margin:0}
+.more{align-self:center}
+
+/* Guide */
+.rule{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.tag{font-size:.64rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:4px;white-space:nowrap;margin-top:3px}
+.tag.hy{background:var(--ac-soft);color:var(--ac)} .tag.gp{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.rule p{margin:0;max-width:65ch}
+.small{font-size:.8rem;color:var(--muted);margin:0}
+.confirmbox{background:var(--warn-soft);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Hyundai Creta Electric · 42 kWh</div>
+    <h1>Charge Log</h1>
+    <p class="sub">Works offline. Your data stays on this phone. Export a backup now and then.</p>
+    <p class="status" id="status" role="status"></p>
+  </header>
+
+  <section class="panel" aria-labelledby="h-health">
+    <h2 id="h-health">Battery habits · last 30 days</h2>
+    <div class="health" id="health"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-log">
+    <div class="tabs" role="tablist" aria-label="What to log">
+      <button type="button" role="tab" id="tab-charge" aria-selected="true" aria-controls="form">Charge</button>
+      <button type="button" role="tab" id="tab-soh" aria-selected="false" aria-controls="sohForm">Battery health (SoH)</button>
+    </div>
+    <h2 id="h-log"><span id="formTitle">Log a charge</span></h2>
+
+    <form id="form" novalidate>
+      <div class="scan" id="scanBox">
+        <label class="field"><span>Scan the cluster</span><textarea id="scanText" rows="2" placeholder="Tap here, then tap Scan Text and point at the cluster. Or paste text copied from a photo."></textarea></label>
+        <div class="chips" id="scanChips"></div>
+        <div class="row">
+          <button class="btn" type="button" id="fillStart" disabled>Use as start</button>
+          <button class="btn ghost" type="button" id="fillEnd" disabled>Use as end</button>
+          <button class="link" type="button" id="scanClear">Clear</button>
+        </div>
+        <details>
+          <summary>How scanning works</summary>
+          <p class="small" style="margin-top:6px">Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Scan the charging screen when you plug in (Use as start) and the cluster when you unplug (Use as end). The form is kept as a draft in between.</p>
+        </details>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Charger type">
+        <div><input type="radio" name="type" id="t-home" value="ac_home" checked><label for="t-home">AC home</label></div>
+        <div><input type="radio" name="type" id="t-pub" value="ac_public"><label for="t-pub">AC public</label></div>
+        <div><input type="radio" name="type" id="t-dc" value="dc"><label for="t-dc">DC fast</label></div>
+      </div>
+      <div class="soc">
+        <div class="socbox">
+          <span class="eyebrow">Start SoC</span>
+          <div class="big"><span id="startOut">30</span>%</div>
+          <input type="range" id="start" min="0" max="100" value="30" aria-label="Start state of charge">
+          <div class="quick" data-for="start"><button type="button" data-v="10">10</button><button type="button" data-v="20">20</button><button type="button" data-v="30">30</button><button type="button" data-v="40">40</button></div>
+        </div>
+        <div class="socbox">
+          <span class="eyebrow">End SoC</span>
+          <div class="big"><span id="endOut">80</span>%</div>
+          <input type="range" id="end" min="0" max="100" value="80" aria-label="End state of charge">
+          <div class="quick" data-for="end"><button type="button" data-v="80">80</button><button type="button" data-v="90">90</button><button type="button" data-v="100">100</button></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Date &amp; time</span><input type="datetime-local" id="ts" required></label>
+        <label class="field"><span>Odometer (km)</span><input type="number" id="odo" inputmode="numeric" min="0" placeholder="e.g. 12450"></label>
+        <label class="field"><span>kWh from charger / app</span><input type="number" id="meter" inputmode="decimal" step="0.01" min="0" placeholder="optional"></label>
+        <label class="field"><span>Cost (₹)</span><input type="number" id="cost" inputmode="decimal" step="0.01" min="0" placeholder="optional"></label>
+      </div>
+      <details>
+        <summary>Place &amp; note</summary>
+        <div class="grid2" style="margin-top:10px">
+          <label class="field"><span>Place</span><input type="text" id="place" maxlength="80" placeholder="Home, Tata Power Sec 29…"></label>
+          <label class="field"><span>Note</span><input type="text" id="note" maxlength="200" placeholder="Pre-trip, hot day…"></label>
+        </div>
+      </details>
+      <div class="extra" id="extraInfo" hidden></div>
+      <div class="preview" id="preview"></div>
+      <div class="row">
+        <button class="btn" type="submit" id="saveBtn">Save charge</button>
+        <button class="btn ghost" type="button" id="cancelEdit" hidden>Cancel edit</button>
+        <span class="status" id="formMsg" role="status"></span>
+      </div>
+    </form>
+
+    <form id="sohForm" novalidate hidden>
+      <div class="scan soh">
+        <label class="field"><span>Scan or paste from your OBD app</span><textarea id="sohScan" rows="2" placeholder="Tap here, then Scan Text on the app screen showing SOH, or paste a screenshot's text."></textarea></label>
+        <span class="small" id="sohScanMsg"></span>
+      </div>
+      <div class="socbox">
+        <span class="eyebrow">State of health</span>
+        <div class="big"><span id="sohOut">100.0</span>%</div>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>SoH (%)</span><input type="number" id="sohVal" inputmode="decimal" step="0.1" min="50" max="105" value="100" required></label>
+        <label class="field"><span>Date</span><input type="date" id="sohDate" required></label>
+        <label class="field"><span>Odometer (km)</span><input type="number" id="sohOdo" inputmode="numeric" min="0" placeholder="e.g. 12450"></label>
+        <label class="field"><span>Source</span>
+          <select id="sohSrc">
+            <option value="obd">OBD app (e.g. Car Scanner)</option>
+            <option value="service">Hyundai service report</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+      </div>
+      <label class="field"><span>Note</span><input type="text" id="sohNote" maxlength="200" placeholder="Reading taken at 100% after rest, 28 °C…"></label>
+      <p class="small">Take readings the same way each time (same app, similar SoC and temperature) so the trend means something. Single readings can jump by 1–2%.</p>
+      <div class="row">
+        <button class="btn soh" type="submit" id="sohSaveBtn">Save SoH reading</button>
+        <button class="btn ghost" type="button" id="sohCancel" hidden>Cancel edit</button>
+        <span class="status" id="sohMsg" role="status"></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="h-chart">
+    <h2 id="h-chart">Charge windows</h2>
+    <div class="legend"><span><i style="background:var(--ac)"></i>AC</span><span><i style="background:var(--dc)"></i>DC</span><span>Dashed line marks 80%</span></div>
+    <div class="chartbox" id="chart"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-soh">
+    <h2 id="h-soh">Battery health trend</h2>
+    <div class="chartbox" id="sohChart"></div>
+    <div class="list" id="sohList"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-list">
+    <h2 id="h-list">Charges</h2>
+    <div class="list" id="list"></div>
+    <button class="btn ghost more" type="button" id="moreBtn" hidden>Show more</button>
+  </section>
+
+  <section class="panel" aria-labelledby="h-data">
+    <h2 id="h-data">Backup &amp; export</h2>
+    <p class="small" id="backupInfo"></p>
+    <div class="row">
+      <button class="btn" type="button" id="expJson">Backup (JSON)</button>
+      <button class="btn ghost" type="button" id="expCsv">Charges CSV</button>
+      <button class="btn ghost" type="button" id="expSohCsv">SoH CSV</button>
+    </div>
+    <p class="small">On iPhone, choose “Save to Files” in the share sheet, or send it to yourself. The JSON backup holds everything and can be restored here.</p>
+    <div class="row">
+      <label class="btn ghost" for="importFile" tabindex="0" id="importLabel">Restore from backup…</label>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="confirmbox" id="importBox" hidden>
+      <div id="importSummary"></div>
+      <div class="row">
+        <button class="btn" type="button" id="importMerge">Merge into my log</button>
+        <button class="btn danger" type="button" id="importReplace">Replace my log</button>
+        <button class="btn ghost" type="button" id="importCancel">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-set">
+    <h2 id="h-set">Car details</h2>
+    <p class="small">Used for the warranty countdown and home charging cost. Battery warranty is 8 years or 1,60,000 km, whichever comes first.</p>
+    <form id="setForm" class="grid2" novalidate>
+      <label class="field"><span>Delivery date</span><input type="date" id="purchase"></label>
+      <label class="field"><span>Home tariff (₹/kWh)</span><input type="number" id="tariff" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 8"></label>
+      <label class="field"><span>Usable battery (kWh)</span><input type="number" id="cap" step="0.1" min="10" inputmode="decimal" value="42"></label>
+      <div class="field"><span>&nbsp;</span><button class="btn ghost" type="submit">Save details</button></div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="h-guide">
+    <h2 id="h-guide">What the checks are based on</h2>
+    <div class="rule"><span class="tag hy">Hyundai</span><p>Constant DC fast charging can reduce battery performance and life. Use AC unless you need DC.</p></div>
+    <div class="rule"><span class="tag hy">Hyundai</span><p>Leaving the car parked at a low charge for a long time can damage the battery or cut its capacity.</p></div>
+    <div class="rule"><span class="tag hy">Hyundai</span><p>Before a DC stop, set the charger as a navigation destination so battery conditioning warms the pack.</p></div>
+    <div class="rule"><span class="tag hy">Hyundai</span><p>Battery warranty: 8 years or 1,60,000 km. Normal gradual range loss is usually not a warranty claim. Keep scheduled services at an authorised Hyundai workshop.</p></div>
+    <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
+    <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
+    <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
+    <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const KEY = "creta-charge-log-v1";
+  const TYPE_LABEL = {ac_home:"AC home", ac_public:"AC public", dc:"DC fast"};
+  const SRC_LABEL = {obd:"OBD app", service:"Hyundai service", other:"Other"};
+  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, extra:{}, scan:null};
+  const DRAFT_KEY = "creta-charge-log-draft";
+  const EXTRA_KEYS = ["rangeStart","rangeEnd","powerKw","carKmKwh","tripKm","tempC"];
+
+  /* ---------- helpers ---------- */
+  const nf = (n,d=0) => Number(n).toLocaleString("en-IN",{maximumFractionDigits:d,minimumFractionDigits:d});
+  const pad = n => String(n).padStart(2,"0");
+  const nowLocal = () => { const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); };
+  const today = () => nowLocal().slice(0,10);
+  const numOrNull = v => { if(v===""||v==null) return null; const n=Number(v); return isFinite(n)?n:null; };
+  const cap = () => Number(S.data.settings.cap)||42;
+  const parseTs = s => new Date(s.length===10 ? s+"T12:00" : s);
+  const fmtDate = s => { const d=parseTs(s); return isNaN(d)?s:d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"2-digit"}); };
+  const fmtDateTime = s => { const d=parseTs(s); return isNaN(d)?s:fmtDate(s)+" · "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}); };
+  const isAC = t => t==="ac_home"||t==="ac_public";
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+  const byTsAsc = (a,b) => a.ts<b.ts?-1:a.ts>b.ts?1:0;
+  const byDateAsc = (a,b) => a.date<b.date?-1:a.date>b.date?1:0;
+  function setStatus(text, cls){ const s=$("status"); s.textContent=text; s.className="status"+(cls?" "+cls:""); }
+
+  /* ---------- storage ---------- */
+  function load(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw){ const d=JSON.parse(raw); S.data = normalize(d); }
+    }catch(e){ setStatus("Couldn't read saved data on this phone. Restore from a backup if you have one.","err"); }
+  }
+  function persist(){
+    try{ localStorage.setItem(KEY, JSON.stringify(S.data)); return true; }
+    catch(e){ setStatus("Couldn't save on this phone (storage full or blocked). Export a backup now.","err"); return false; }
+  }
+  function normalize(d){
+    const out = {version:1, sessions:[], soh:[], settings:{cap:42}};
+    if(d && typeof d==="object"){
+      if(Array.isArray(d.sessions)) out.sessions = d.sessions.filter(s=>s && typeof s.ts==="string" && typeof s.start==="number" && typeof s.end==="number" && TYPE_LABEL[s.type]).map(s=>({...s, id: s.id || uid()}));
+      if(Array.isArray(d.soh)) out.soh = d.soh.filter(r=>r && typeof r.date==="string" && typeof r.soh==="number").map(r=>({...r, id: r.id || uid()}));
+      if(d.settings && typeof d.settings==="object") out.settings = {cap:42, ...d.settings};
+    }
+    return out;
+  }
+  if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
+
+  /* ---------- derived numbers ---------- */
+  function enrich(){
+    const asc = S.data.sessions.slice().sort(byTsAsc);
+    return asc.map((s,i)=>{
+      const prev = asc[i-1];
+      const added = Math.max(0,(s.end-s.start))/100*cap();
+      let cost = s.cost;
+      if(cost==null && s.type==="ac_home" && s.meterKwh!=null && S.data.settings.tariff) cost = s.meterKwh*Number(S.data.settings.tariff);
+      const r = {...s, added, costCalc:cost, eff:(s.meterKwh? added/s.meterKwh : null), km:null, used:null, whkm:null, flags:[]};
+      if(prev && s.odo!=null && prev.odo!=null){
+        const km = s.odo-prev.odo, used = (prev.end-s.start)/100*cap();
+        if(km>0 && used>0.5){ r.km=km; r.used=used; r.whkm=used*1000/km; }
+      }
+      if(s.start<10) r.flags.push("Started below 10%");
+      if(s.type==="dc" && s.end>80) r.flags.push("DC above 80%");
+      if(r.eff!=null && (r.eff>1.02 || r.eff<0.6)) r.flags.push("Check kWh or SoC entry");
+      return r;
+    });
+  }
+
+  /* ---------- health ---------- */
+  function chk(cls,val,lbl,hint){
+    const d=document.createElement("div"); d.className="chk "+cls;
+    const v=document.createElement("div"); v.className="val"; v.textContent=val;
+    const l=document.createElement("div"); l.className="lbl"; l.textContent=lbl;
+    const h=document.createElement("div"); h.className="hint"; h.textContent=hint;
+    d.append(v,l,h); return d;
+  }
+  function renderHealth(rows){
+    const box=$("health"); box.replaceChildren();
+    const cutoff = Date.now()-30*864e5;
+    const recent = rows.filter(r=>parseTs(r.ts).getTime()>=cutoff);
+    const n = recent.length;
+    if(!rows.length) box.append(chk("info","—","No charges yet","Log your first charge below. Checks fill in as you go."));
+    if(n){
+      const dc = recent.filter(r=>r.type==="dc").length, pct = Math.round(dc/n*100);
+      box.append(chk(pct<=25?"good":pct<=50?"warn":"bad", pct+"%", "DC fast share ("+dc+" of "+n+")", pct<=25?"Mostly AC. Good.":"Hyundai advises using DC only when you need it."));
+      const full = recent.filter(r=>r.end>=100).length, fullDc = recent.filter(r=>r.end>=100 && r.type==="dc").length;
+      box.append(chk(fullDc||full>8?"warn":"good", String(full), "Charges to 100%", fullDc?"DC to 100% is slow and hot. Stop DC at 80%.":full>8?"Most days 80–90% is enough.":"Fine. Drive off soon after a full charge."));
+      const low = recent.filter(r=>r.start<10).length;
+      box.append(chk(low?"warn":"good", String(low), "Starts below 10%", low?"Try to plug in before 10–15%.":"No deep discharges."));
+      const effs = recent.filter(r=>r.eff!=null && r.eff<=1.02 && r.eff>=0.6);
+      if(effs.length){
+        const avg = a => a.reduce((s,r)=>s+r.eff,0)/a.length;
+        const acE = effs.filter(r=>isAC(r.type)), dcE = effs.filter(r=>r.type==="dc");
+        const parts=[]; if(acE.length) parts.push("AC "+Math.round(avg(acE)*100)+"%"); if(dcE.length) parts.push("DC "+Math.round(avg(dcE)*100)+"%");
+        box.append(chk("info", Math.round(avg(effs)*100)+"%", "Charging efficiency", parts.join(" · ")+" (battery kWh ÷ charger kWh)"));
+      }
+    }
+    const cons = rows.filter(r=>r.whkm!=null).slice(-10);
+    if(cons.length){
+      const km=cons.reduce((s,r)=>s+r.km,0), used=cons.reduce((s,r)=>s+r.used,0);
+      box.append(chk("info", nf(km/used,1)+" km/kWh", "Driving consumption", nf(used*1000/km)+" Wh/km over last "+nf(km)+" km"));
+    } else {
+      const car = rows.filter(r=>r.carKmKwh!=null).slice(-10);
+      if(car.length) box.append(chk("info", nf(car.reduce((s,r)=>s+r.carKmKwh,0)/car.length,1)+" km/kWh", "Driving consumption", "Car's own figure, average of last "+car.length+" scans"));
+    }
+    if(rows.length){
+      const lastFull = rows.filter(r=>isAC(r.type)&&r.end>=100).map(r=>parseTs(r.ts).getTime()).sort((a,b)=>b-a)[0];
+      const days = lastFull? Math.floor((Date.now()-lastFull)/864e5) : null;
+      box.append(chk(days==null||days>35?"warn":"good", days==null?"Never":days+" d", "Since last 100% AC charge", days==null||days>35?"Do one slow AC charge to 100% soon.":"Calibration charge is recent."));
+    }
+    // SoH
+    const soh = S.data.soh.slice().sort(byDateAsc);
+    if(soh.length){
+      const last = soh[soh.length-1], first = soh[0];
+      let hint = "Read "+fmtDate(last.date)+" via "+(SRC_LABEL[last.src]||"other");
+      if(soh.length>1 && last.odo!=null && first.odo!=null && last.odo-first.odo>=1000){
+        const per10k = (first.soh-last.soh)/((last.odo-first.odo)/10000);
+        hint = (per10k>=0?"−":"+")+nf(Math.abs(per10k),1)+"% per 10,000 km since first reading";
+      }
+      const v=last.soh;
+      const cls = v>=90?"good":v>=80?"info":v>=72?"warn":"bad";
+      if(v<72) hint = "Close to the level many warranties cover. Ask Hyundai service for a battery report.";
+      box.append(chk(cls, nf(v,1)+"%", "Battery health (SoH)", hint));
+      const age = Math.floor((Date.now()-parseTs(last.date).getTime())/864e5);
+      if(age>90) box.append(chk("warn", age+" d", "Since last SoH reading", "Take a reading every 2–3 months."));
+    } else if(rows.length>=5){
+      box.append(chk("info","—","Battery health (SoH)","Add a reading from an OBD app or your service report."));
+    }
+    // Warranty
+    const odos = [...rows.map(r=>r.odo), ...soh.map(r=>r.odo)].filter(v=>v!=null);
+    const lastOdo = odos.length? Math.max(...odos) : null;
+    if(S.data.settings.purchase || lastOdo!=null){
+      const bits=[]; let val="—";
+      if(lastOdo!=null){ bits.push(nf(Math.max(0,160000-lastOdo))+" km left"); val = nf(Math.max(0,160000-lastOdo)/1000,1)+"k km"; }
+      if(S.data.settings.purchase){
+        const p=new Date(S.data.settings.purchase+"T12:00"), end=new Date(p); end.setFullYear(p.getFullYear()+8);
+        val = (Math.max(0,(end-Date.now())/864e5)/365.25).toFixed(1)+" yr";
+        bits.push("ends "+end.toLocaleDateString("en-IN",{month:"short",year:"numeric"}));
+      }
+      box.append(chk("info", val, "Battery warranty left", bits.join(" · ")||"Add delivery date in Car details."));
+    }
+    // Backup
+    const total = S.data.sessions.length + S.data.soh.length;
+    if(total){
+      const lb = S.data.settings.lastBackup ? Math.floor((Date.now()-new Date(S.data.settings.lastBackup).getTime())/864e5) : null;
+      box.append(chk(lb==null||lb>30?"warn":"good", lb==null?"Never":lb+" d", "Since last backup", lb==null||lb>30?"Data lives only on this phone. Export a JSON backup.":"Backup is recent."));
+    }
+  }
+
+  /* ---------- charts ---------- */
+  const NS="http://www.w3.org/2000/svg";
+  function svgEl(svg,t,a,text){ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); if(text!=null) e.textContent=text; svg.append(e); return e; }
+  const FONT = "system-ui,-apple-system,sans-serif";
+  function renderChart(rows){
+    const box=$("chart"); box.replaceChildren();
+    const data = rows.slice(-30);
+    if(!data.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="Each charge shows here as a bar from start to end SoC."; box.append(p); return; }
+    const W=Math.max(320, data.length*22+48), H=200, L=36, R=8, T=10, B=24;
+    const step=(W-L-R)/data.length, bw=Math.min(14,step*0.6);
+    const y = v => T + (100-v)/100*(H-T-B);
+    const svg=document.createElementNS(NS,"svg"); svg.setAttribute("viewBox","0 0 "+W+" "+H); svg.setAttribute("width",W); svg.setAttribute("height",H);
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label","Start and end SoC for the last "+data.length+" charges");
+    [0,20,40,60,80,100].forEach(v=>{
+      const a={x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v===80?"var(--muted)":"var(--line)","stroke-width":1}; if(v===80) a["stroke-dasharray"]="5 4";
+      svgEl(svg,"line",a);
+      svgEl(svg,"text",{x:L-6,y:y(v)+4,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},v+"%");
+    });
+    data.forEach((r,i)=>{
+      const cx=L+i*step+step/2, top=y(Math.max(r.start,r.end)), h=Math.max(2,Math.abs(y(r.start)-y(r.end)));
+      const rect=svgEl(svg,"rect",{x:cx-bw/2,y:top,width:bw,height:h,rx:3,fill:r.type==="dc"?"var(--dc)":"var(--ac)"});
+      const tt=document.createElementNS(NS,"title"); tt.textContent=fmtDateTime(r.ts)+" · "+TYPE_LABEL[r.type]+" · "+r.start+"→"+r.end+"%"; rect.append(tt);
+    });
+    svgEl(svg,"text",{x:L,y:H-6,"font-size":11,fill:"var(--muted)","font-family":FONT},"Oldest");
+    svgEl(svg,"text",{x:W-R,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},"Latest");
+    box.append(svg);
+  }
+  function renderSohChart(){
+    const box=$("sohChart"); box.replaceChildren();
+    const data = S.data.soh.slice().sort(byDateAsc);
+    if(data.length<2){
+      const p=document.createElement("p"); p.className="empty";
+      p.textContent = data.length? "Add one more reading to see the trend." : "No SoH readings yet. Use the Battery health tab above to add one.";
+      box.append(p); return;
+    }
+    const W=Math.max(320, Math.min(700, data.length*40+60)), H=180, L=40, R=14, T=12, B=26;
+    const vals=data.map(d=>d.soh);
+    let lo=Math.floor(Math.min(...vals)-2), hi=Math.ceil(Math.max(...vals,100));
+    if(hi-lo<6) lo=hi-6;
+    const t0=parseTs(data[0].date).getTime(), t1=parseTs(data[data.length-1].date).getTime(), span=Math.max(1,t1-t0);
+    const x = d => L + (parseTs(d.date).getTime()-t0)/span*(W-L-R);
+    const y = v => T + (hi-v)/(hi-lo)*(H-T-B);
+    const svg=document.createElementNS(NS,"svg"); svg.setAttribute("viewBox","0 0 "+W+" "+H); svg.setAttribute("width",W); svg.setAttribute("height",H);
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label","SoH from "+data[0].soh+"% to "+data[data.length-1].soh+"%");
+    const stepV = (hi-lo)>12?5:2;
+    for(let v=Math.ceil(lo/stepV)*stepV; v<=hi; v+=stepV){
+      svgEl(svg,"line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:"var(--line)","stroke-width":1});
+      svgEl(svg,"text",{x:L-6,y:y(v)+4,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},v+"%");
+    }
+    const pts=data.map(d=>x(d)+","+y(d.soh)).join(" ");
+    svgEl(svg,"polygon",{points:L+","+(H-B)+" "+pts+" "+x(data[data.length-1])+","+(H-B),fill:"var(--soh-soft)"});
+    svgEl(svg,"polyline",{points:pts,fill:"none",stroke:"var(--soh)","stroke-width":2,"stroke-linejoin":"round"});
+    data.forEach((d,i)=>{
+      const c=svgEl(svg,"circle",{cx:x(d),cy:y(d.soh),r:i===data.length-1?5:3.5,fill:"var(--soh)",stroke:"var(--surface)","stroke-width":1.5});
+      const tt=document.createElementNS(NS,"title"); tt.textContent=fmtDate(d.date)+" · "+d.soh+"%"; c.append(tt);
+    });
+    svgEl(svg,"text",{x:L,y:H-6,"font-size":11,fill:"var(--muted)","font-family":FONT},fmtDate(data[0].date));
+    svgEl(svg,"text",{x:W-R,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},fmtDate(data[data.length-1].date));
+    box.append(svg);
+  }
+
+  /* ---------- lists ---------- */
+  function delButton(onConfirm){
+    const d=document.createElement("button"); d.className="link del"; d.type="button"; d.textContent="Delete";
+    d.onclick=()=>{
+      if(d.dataset.armed!=="1"){ d.dataset.armed="1"; d.textContent="Tap to confirm"; setTimeout(()=>{ d.dataset.armed=""; d.textContent="Delete"; },4000); return; }
+      onConfirm();
+    };
+    return d;
+  }
+  function renderList(rows){
+    const box=$("list"); box.replaceChildren();
+    if(!rows.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="No charges yet. They'll be listed here, newest first."; box.append(p); $("moreBtn").hidden=true; return; }
+    const desc = rows.slice().reverse();
+    desc.slice(0,S.shown).forEach(r=>{
+      const it=document.createElement("div"); it.className="item";
+      const pill=document.createElement("span"); pill.className="pill "+(r.type==="dc"?"dc":"ac"); pill.textContent=TYPE_LABEL[r.type];
+      const main=document.createElement("div"); main.className="main";
+      const head=document.createElement("div"); head.className="head"; head.textContent=r.start+"% → "+r.end+"%  ·  +"+nf(r.added,1)+" kWh";
+      const meta=document.createElement("div"); meta.className="meta";
+      const m=[fmtDateTime(r.ts)];
+      if(r.odo!=null) m.push(nf(r.odo)+" km");
+      if(r.eff!=null) m.push("eff "+Math.round(r.eff*100)+"%");
+      if(r.costCalc!=null) m.push("₹"+nf(r.costCalc)+(r.meterKwh?" (₹"+nf(r.costCalc/r.meterKwh,1)+"/kWh)":""));
+      if(r.whkm!=null) m.push(nf(r.km)+" km since last · "+nf(r.whkm)+" Wh/km");
+      if(r.rangeStart!=null || r.rangeEnd!=null) m.push("range "+(r.rangeStart??"?")+"→"+(r.rangeEnd??"?")+" km");
+      if(r.powerKw!=null) m.push(r.powerKw+" kW");
+      if(r.carKmKwh!=null) m.push("car "+r.carKmKwh+" km/kWh");
+      if(r.tempC!=null) m.push(r.tempC+" °C");
+      if(r.place) m.push(r.place);
+      if(r.note) m.push(r.note);
+      meta.textContent=m.join(" · ");
+      main.append(head,meta);
+      if(r.flags.length){ const fl=document.createElement("div"); fl.className="flags"; r.flags.forEach(f=>{ const s=document.createElement("span"); s.className="flag"; s.textContent=f; fl.append(s); }); main.append(fl); }
+      const acts=document.createElement("div"); acts.className="acts";
+      const e=document.createElement("button"); e.className="link"; e.type="button"; e.textContent="Edit"; e.onclick=()=>startEdit(r.id);
+      acts.append(e, delButton(()=>{ S.data.sessions=S.data.sessions.filter(s=>s.id!==r.id); if(S.editId===r.id) resetForm(); persist(); renderAll(); }));
+      it.append(pill,main,acts); box.append(it);
+    });
+    $("moreBtn").hidden = desc.length<=S.shown;
+  }
+  $("moreBtn").onclick=()=>{ S.shown+=40; renderAll(); };
+
+  function renderSohList(){
+    const box=$("sohList"); box.replaceChildren();
+    const desc = S.data.soh.slice().sort(byDateAsc).reverse();
+    desc.forEach((r,i)=>{
+      const prev = desc[i+1];
+      const it=document.createElement("div"); it.className="item";
+      const pill=document.createElement("span"); pill.className="pill soh"; pill.textContent="SoH";
+      const main=document.createElement("div"); main.className="main";
+      const head=document.createElement("div"); head.className="head";
+      head.textContent = nf(r.soh,1)+"%" + (prev? "  ("+(r.soh-prev.soh>=0?"+":"−")+nf(Math.abs(r.soh-prev.soh),1)+")" : "");
+      const meta=document.createElement("div"); meta.className="meta";
+      const m=[fmtDate(r.date), SRC_LABEL[r.src]||"Other"];
+      if(r.odo!=null) m.push(nf(r.odo)+" km");
+      if(r.note) m.push(r.note);
+      meta.textContent=m.join(" · ");
+      main.append(head,meta);
+      const acts=document.createElement("div"); acts.className="acts";
+      const e=document.createElement("button"); e.className="link"; e.type="button"; e.textContent="Edit"; e.onclick=()=>startSohEdit(r.id);
+      acts.append(e, delButton(()=>{ S.data.soh=S.data.soh.filter(s=>s.id!==r.id); if(S.sohEditId===r.id) resetSohForm(); persist(); renderAll(); }));
+      it.append(pill,main,acts); box.append(it);
+    });
+  }
+
+  function renderBackupInfo(){
+    const n=S.data.sessions.length, k=S.data.soh.length;
+    const lb=S.data.settings.lastBackup;
+    $("backupInfo").textContent = n+" charge"+(n===1?"":"s")+" and "+k+" SoH reading"+(k===1?"":"s")+" on this phone. "+(lb? "Last backup "+fmtDate(lb.slice(0,10))+"." : "Not backed up yet.");
+  }
+
+  function renderAll(){
+    const rows = enrich();
+    renderHealth(rows); renderChart(rows); renderSohChart(); renderList(rows); renderSohList(); renderBackupInfo(); updatePreview();
+  }
+
+  /* ---------- tabs ---------- */
+  function showTab(which){
+    const soh = which==="soh";
+    $("tab-charge").setAttribute("aria-selected", String(!soh));
+    $("tab-soh").setAttribute("aria-selected", String(soh));
+    $("form").hidden = soh; $("sohForm").hidden = !soh;
+    $("formTitle").textContent = soh ? (S.sohEditId?"Edit SoH reading":"Log battery health") : (S.editId?"Edit charge":"Log a charge");
+  }
+  $("tab-charge").onclick=()=>showTab("charge");
+  $("tab-soh").onclick=()=>showTab("soh");
+
+  /* ---------- charge form ---------- */
+  const typeVal = () => document.querySelector('input[name="type"]:checked').value;
+  function updatePreview(){
+    const st=+$("start").value, en=+$("end").value, t=typeVal();
+    $("startOut").textContent=st; $("endOut").textContent=en;
+    const added=Math.max(0,en-st)/100*cap(), meter=numOrNull($("meter").value);
+    const p=$("preview"); p.replaceChildren();
+    const b=document.createElement("b"); b.textContent="+"+nf(added,1)+" kWh into battery"; p.append(b);
+    if(meter) p.append(document.createTextNode(" · efficiency "+Math.round(added/meter*100)+"%"));
+    const warns=[];
+    if(en<=st) warns.push("End SoC should be above start.");
+    if(t==="dc" && en>80) warns.push("DC above 80% is slow and adds heat. Unplug at 80% unless you need the range.");
+    if(en>=100 && t!=="dc") warns.push("100% is fine before a trip. Drive off soon rather than leaving it parked full.");
+    if(st<10) warns.push("Below 10% at plug-in. Try to charge a little earlier.");
+    warns.forEach(w=>{ const d=document.createElement("div"); d.className="warnline"; d.textContent=w; p.append(d); });
+  }
+  ["start","end","meter"].forEach(id=>$(id).addEventListener("input",updatePreview));
+  document.querySelectorAll('input[name="type"]').forEach(r=>r.addEventListener("change",()=>{
+    if(!S.editId && typeVal()==="dc" && +$("end").value>80) $("end").value=80;
+    updatePreview();
+  }));
+  document.querySelectorAll(".quick").forEach(q=>q.addEventListener("click",e=>{
+    const v=e.target.dataset && e.target.dataset.v; if(v==null) return; $(q.dataset.for).value=v; updatePreview();
+  }));
+  function lastOdo(){ const odos=[...S.data.sessions.map(s=>s.odo), ...S.data.soh.map(s=>s.odo)].filter(v=>v!=null); return odos.length?Math.max(...odos):null; }
+  function resetForm(keepDraft){
+    S.editId=null; $("saveBtn").textContent="Save charge"; $("cancelEdit").hidden=true;
+    $("ts").value=nowLocal(); ["meter","cost","place","note","odo"].forEach(id=>$(id).value="");
+    const lo=lastOdo(); $("odo").placeholder = lo!=null ? "last: "+lo : "e.g. 12450";
+    $("start").value=30; $("end").value=80;
+    S.extra={}; renderExtra(); if(!keepDraft) clearDraft(); clearScan();
+    showTab("charge"); updatePreview();
+  }
+  function startEdit(id){
+    const r=S.data.sessions.find(s=>s.id===id); if(!r) return;
+    S.editId=id; $("saveBtn").textContent="Update charge"; $("cancelEdit").hidden=false;
+    document.querySelector('input[name="type"][value="'+r.type+'"]').checked=true;
+    $("start").value=r.start; $("end").value=r.end; $("ts").value=r.ts;
+    $("odo").value=r.odo??""; $("meter").value=r.meterKwh??""; $("cost").value=r.cost??""; $("place").value=r.place||""; $("note").value=r.note||"";
+    S.extra={}; EXTRA_KEYS.forEach(k=>{ if(r[k]!=null) S.extra[k]=r[k]; }); renderExtra();
+    showTab("charge"); updatePreview(); $("h-log").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  /* ---------- scan: parse text from iOS Live Text / Scan Text ---------- */
+  function parseCluster(raw, lastKnownOdo){
+    const t = String(raw).replace(/[   ]/g," ");
+    const out = {}; let m;
+    if((m=t.match(/(\d{1,2}[.,]\d)\s*km\s*\/\s*kwh/i))) out.kmkwh = +m[1].replace(",",".");
+    if((m=t.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*kw(?![a-z])/i))) out.powerKw = +m[1].replace(",",".");
+    if((m=t.match(/(-?\d{1,2})\s*(?:°\s*c|℃|º\s*c)/i))) out.tempC = +m[1];
+    if((m=t.match(/(\d{1,2})\s*h\s*(\d{1,2})\s*m(?![a-z])/i))) out.remainMin = (+m[1])*60 + (+m[2]);
+    // SoC: the charging bolt is often read as a leading "4" (21% -> "421%")
+    const socRe=/(\d{1,4})\s*%/g;
+    while((m=socRe.exec(t))){
+      const s=m[1]; let n=+s;
+      if(n>100) n = (+s.slice(-3)<=100 && s.length>3) ? +s.slice(-3) : +s.slice(-2);
+      if(n>=0 && n<=100){ out.soc=n; break; }
+    }
+    // km values: decimals are trip distance; integers are range or odometer
+    const kmRe=/(\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.(\d))?\s*km(?!\s*\/)/gi; const ints=[];
+    while((m=kmRe.exec(t))){
+      const whole=+m[1].replace(/,/g,"");
+      if(m[2]!=null){ if(out.tripKm==null) out.tripKm = +(whole+"."+m[2]); }
+      else ints.push(whole);
+    }
+    let odo=null, rest=ints.slice();
+    if(lastKnownOdo!=null){
+      const c=rest.filter(v=>v>=lastKnownOdo-2 && v<=lastKnownOdo+3000);
+      if(c.length) odo=c.sort((a,b)=>Math.abs(a-lastKnownOdo)-Math.abs(b-lastKnownOdo))[0];
+    }
+    if(odo==null && rest.length>=2) odo=Math.max(...rest);
+    if(odo==null && rest.length===1 && rest[0]>650) odo=rest[0];
+    if(odo!=null){ rest.splice(rest.indexOf(odo),1); out.odo=odo; }
+    const range=rest.find(v=>v<=650); if(range!=null) out.range=range;
+    return out;
+  }
+  function parseSoh(raw){
+    const t=String(raw); let m=t.match(/s\s*o\s*h[^0-9]{0,8}(\d{2,3}(?:[.,]\d{1,2})?)/i);
+    if(m){ const v=+m[1].replace(",","."); if(v>=50 && v<=105) return v; }
+    return null;
+  }
+  const fmtMin = n => Math.floor(n/60)+"h "+pad(n%60)+"m";
+  function renderScan(){
+    const box=$("scanChips"); box.replaceChildren();
+    const p=S.scan, txt=$("scanText").value.trim();
+    const add=(t,cls)=>{ const c=document.createElement("span"); c.className="chip"+(cls?" "+cls:""); c.textContent=t; box.append(c); };
+    const any = p && Object.keys(p).length;
+    if(txt && !any) add("No readings found. Get the numbers to fill the frame and try again.","miss");
+    if(any){
+      if(p.soc!=null) add("SoC "+p.soc+"%");
+      if(p.range!=null) add("Range "+p.range+" km");
+      if(p.odo!=null) add("Odo "+nf(p.odo)+" km");
+      if(p.powerKw!=null) add(p.powerKw+" kW "+(p.powerKw>25?"(DC)":"(AC)"));
+      if(p.remainMin!=null){ const d=new Date(Date.now()+p.remainMin*60000); add("Full in "+fmtMin(p.remainMin)+" (~"+pad(d.getHours())+":"+pad(d.getMinutes())+")"); }
+      if(p.kmkwh!=null) add("Car "+p.kmkwh+" km/kWh");
+      if(p.tripKm!=null) add("Trip "+p.tripKm+" km");
+      if(p.tempC!=null) add(p.tempC+" °C");
+    }
+    $("fillStart").disabled = $("fillEnd").disabled = !any;
+  }
+  function clearScan(){ $("scanText").value=""; S.scan=null; renderScan(); }
+  $("scanText").addEventListener("input",()=>{ const v=$("scanText").value; S.scan = v.trim()? parseCluster(v, lastOdo()) : null; renderScan(); });
+  $("scanClear").onclick=clearScan;
+  function renderExtra(){
+    const e=S.extra, b=[];
+    if(e.rangeStart!=null || e.rangeEnd!=null) b.push("Range "+(e.rangeStart??"?")+" → "+(e.rangeEnd??"?")+" km");
+    if(e.powerKw!=null) b.push(e.powerKw+" kW");
+    if(e.carKmKwh!=null) b.push("car "+e.carKmKwh+" km/kWh"+(e.tripKm!=null?" over "+e.tripKm+" km":""));
+    if(e.tempC!=null) b.push(e.tempC+" °C");
+    $("extraInfo").textContent = b.length? "From scan: "+b.join(" · ") : "";
+    $("extraInfo").hidden = !b.length;
+  }
+  $("fillStart").onclick=()=>{
+    const p=S.scan; if(!p) return;
+    if(p.soc!=null) $("start").value=p.soc;
+    if(p.odo!=null) $("odo").value=p.odo;
+    if(p.range!=null) S.extra.rangeStart=p.range;
+    if(p.powerKw!=null){
+      S.extra.powerKw=p.powerKw;
+      if(p.powerKw>25) $("t-dc").checked=true; else if(typeVal()==="dc") $("t-home").checked=true;
+    }
+    if(p.kmkwh!=null) S.extra.carKmKwh=p.kmkwh;
+    if(p.tripKm!=null) S.extra.tripKm=p.tripKm;
+    if(p.tempC!=null) S.extra.tempC=p.tempC;
+    if(!S.editId) $("ts").value=nowLocal();
+    if(+$("end").value<=+$("start").value) $("end").value = typeVal()==="dc"?80:Math.max(80,+$("start").value+1);
+    const msg=$("formMsg"); msg.className="status ok";
+    msg.textContent = "Start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":"");
+    clearScan(); renderExtra(); updatePreview(); saveDraft();
+  };
+  $("fillEnd").onclick=()=>{
+    const p=S.scan; if(!p) return;
+    if(p.soc!=null) $("end").value=p.soc;
+    if(p.odo!=null && $("odo").value==="") $("odo").value=p.odo;
+    if(p.range!=null) S.extra.rangeEnd=p.range;
+    if(p.powerKw!=null && S.extra.powerKw==null) S.extra.powerKw=p.powerKw;
+    if(p.kmkwh!=null && S.extra.carKmKwh==null) S.extra.carKmKwh=p.kmkwh;
+    if(p.tripKm!=null && S.extra.tripKm==null) S.extra.tripKm=p.tripKm;
+    if(p.tempC!=null && S.extra.tempC==null) S.extra.tempC=p.tempC;
+    const msg=$("formMsg"); msg.className="status ok"; msg.textContent="End filled. Check and save.";
+    clearScan(); renderExtra(); updatePreview(); saveDraft();
+  };
+  $("sohScan").addEventListener("input",()=>{
+    const v=parseSoh($("sohScan").value), m=$("sohScanMsg");
+    if(v!=null){ $("sohVal").value=v; $("sohOut").textContent=nf(v,1); m.textContent="Found SoH "+v+"%."; $("sohScan").value=""; }
+    else m.textContent = $("sohScan").value.trim()? "No SOH value found in that text." : "";
+  });
+
+  /* ---------- draft (kept between plug-in and unplug) ---------- */
+  function saveDraft(){
+    if(S.editId) return;
+    const d={type:typeVal(), start:+$("start").value, end:+$("end").value, ts:$("ts").value, odo:$("odo").value, meter:$("meter").value, cost:$("cost").value, place:$("place").value, note:$("note").value, extra:S.extra, savedAt:Date.now()};
+    try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }catch(e){}
+  }
+  function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
+  function restoreDraft(){
+    let d=null; try{ d=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null"); }catch(e){}
+    if(!d || Date.now()-(d.savedAt||0) > 3*864e5) return;
+    const r=document.querySelector('input[name="type"][value="'+d.type+'"]'); if(r) r.checked=true;
+    $("start").value=d.start; $("end").value=d.end; $("ts").value=d.ts||nowLocal();
+    $("odo").value=d.odo||""; $("meter").value=d.meter||""; $("cost").value=d.cost||""; $("place").value=d.place||""; $("note").value=d.note||"";
+    S.extra=d.extra||{}; renderExtra(); updatePreview();
+    const msg=$("formMsg"); msg.className="status"; msg.textContent="Unsaved charge from "+fmtDateTime(d.ts||nowLocal())+" restored.";
+  }
+  $("form").addEventListener("input", e=>{ if(e.target.id!=="scanText") saveDraft(); });
+  $("form").addEventListener("change", e=>{ if(e.target.id!=="scanText") saveDraft(); });
+  $("cancelEdit").onclick=()=>{ resetForm(true); restoreDraft(); };
+  $("form").addEventListener("submit", e=>{
+    e.preventDefault();
+    const msg=$("formMsg"); msg.className="status";
+    const doc = {
+      id: S.editId || uid(), ts: $("ts").value || nowLocal(), type: typeVal(),
+      start: +$("start").value, end: +$("end").value,
+      odo: numOrNull($("odo").value), meterKwh: numOrNull($("meter").value), cost: numOrNull($("cost").value),
+      place: $("place").value.trim(), note: $("note").value.trim(), updatedAt: new Date().toISOString()
+    };
+    EXTRA_KEYS.forEach(k=>{ if(S.extra[k]!=null) doc[k]=S.extra[k]; });
+    if(doc.end<=doc.start){ msg.className="status err"; msg.textContent="End SoC must be higher than start."; return; }
+    const wasEdit = !!S.editId;
+    if(wasEdit) S.data.sessions = S.data.sessions.map(s=>s.id===doc.id?doc:s); else S.data.sessions.push(doc);
+    if(persist()){ msg.className="status ok"; msg.textContent = wasEdit?"Updated.":"Saved."; resetForm(); renderAll(); setTimeout(()=>{ msg.textContent=""; },2500); }
+  });
+
+  /* ---------- SoH form ---------- */
+  $("sohVal").addEventListener("input",()=>{ const v=numOrNull($("sohVal").value); $("sohOut").textContent = v==null?"—":nf(v,1); });
+  function resetSohForm(){
+    S.sohEditId=null; $("sohSaveBtn").textContent="Save SoH reading"; $("sohCancel").hidden=true;
+    const last=S.data.soh.slice().sort(byDateAsc).pop();
+    $("sohVal").value = last? last.soh : 100; $("sohOut").textContent = nf(Number($("sohVal").value),1);
+    $("sohDate").value=today(); $("sohOdo").value=""; $("sohNote").value="";
+    const lo=lastOdo(); $("sohOdo").placeholder = lo!=null ? "last: "+lo : "e.g. 12450";
+    if(last && last.src) $("sohSrc").value=last.src;
+  }
+  function startSohEdit(id){
+    const r=S.data.soh.find(s=>s.id===id); if(!r) return;
+    S.sohEditId=id; $("sohSaveBtn").textContent="Update reading"; $("sohCancel").hidden=false;
+    $("sohVal").value=r.soh; $("sohOut").textContent=nf(r.soh,1); $("sohDate").value=r.date; $("sohOdo").value=r.odo??""; $("sohSrc").value=r.src||"other"; $("sohNote").value=r.note||"";
+    showTab("soh"); $("h-log").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  $("sohCancel").onclick=()=>{ resetSohForm(); showTab("soh"); };
+  $("sohForm").addEventListener("submit", e=>{
+    e.preventDefault();
+    const msg=$("sohMsg"); msg.className="status";
+    const v=numOrNull($("sohVal").value);
+    if(v==null || v<50 || v>105){ msg.className="status err"; msg.textContent="Enter SoH between 50 and 105%."; return; }
+    const doc={ id:S.sohEditId||uid(), date:$("sohDate").value||today(), soh:v, odo:numOrNull($("sohOdo").value), src:$("sohSrc").value, note:$("sohNote").value.trim(), updatedAt:new Date().toISOString() };
+    const wasEdit=!!S.sohEditId;
+    if(wasEdit) S.data.soh=S.data.soh.map(s=>s.id===doc.id?doc:s); else S.data.soh.push(doc);
+    if(persist()){ msg.className="status ok"; msg.textContent=wasEdit?"Updated.":"Saved."; resetSohForm(); showTab("soh"); renderAll(); setTimeout(()=>{ msg.textContent=""; },2500); }
+  });
+
+  /* ---------- settings ---------- */
+  $("setForm").addEventListener("submit", e=>{
+    e.preventDefault();
+    S.data.settings = {...S.data.settings, purchase:$("purchase").value||null, tariff:numOrNull($("tariff").value), cap:numOrNull($("cap").value)||42};
+    if(persist()){ setStatus("Car details saved.","ok"); renderAll(); }
+  });
+  function fillSettings(){ const s=S.data.settings; $("purchase").value=s.purchase||""; $("tariff").value=s.tariff??""; $("cap").value=s.cap||42; }
+
+  /* ---------- export ---------- */
+  async function saveFile(name, text, mime){
+    const blob = new Blob([text], {type:mime});
+    let file = null; try{ file = new File([blob], name, {type:mime}); }catch(e){}
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file], title:name}); return true; }
+      catch(e){ if(e && e.name==="AbortError") return false; }
+    }
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    return true;
+  }
+  const stamp = () => today();
+  const csvQ = v => { if(v==null) return ""; const s=String(v); return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  $("expJson").onclick = async ()=>{
+    const payload = {app:"creta-charge-log", version:1, exportedAt:new Date().toISOString(), ...S.data};
+    const ok = await saveFile("creta-charge-log-"+stamp()+".json", JSON.stringify(payload,null,2), "application/json");
+    if(ok){ S.data.settings.lastBackup=new Date().toISOString(); persist(); renderAll(); setStatus("Backup exported.","ok"); }
+  };
+  $("expCsv").onclick = ()=>{
+    const rows=enrich();
+    const lines=[["datetime","type","start_soc","end_soc","battery_kwh","charger_kwh","efficiency","odometer_km","cost_inr","km_since_last","wh_per_km","range_start_km","range_end_km","power_kw","car_km_per_kwh","car_trip_km","temp_c","place","note"].join(",")];
+    rows.forEach(r=>lines.push([r.ts,r.type,r.start,r.end,r.added.toFixed(2),r.meterKwh,r.eff!=null?r.eff.toFixed(3):"",r.odo,r.costCalc!=null?r.costCalc.toFixed(2):"",r.km,r.whkm!=null?Math.round(r.whkm):"",r.rangeStart,r.rangeEnd,r.powerKw,r.carKmKwh,r.tripKm,r.tempC,r.place,r.note].map(csvQ).join(",")));
+    saveFile("creta-charges-"+stamp()+".csv", lines.join("\n"), "text/csv");
+  };
+  $("expSohCsv").onclick = ()=>{
+    const lines=[["date","soh_pct","odometer_km","source","note"].join(",")];
+    S.data.soh.slice().sort(byDateAsc).forEach(r=>lines.push([r.date,r.soh,r.odo,r.src,r.note].map(csvQ).join(",")));
+    saveFile("creta-soh-"+stamp()+".csv", lines.join("\n"), "text/csv");
+  };
+
+  /* ---------- import ---------- */
+  $("importLabel").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); $("importFile").click(); } });
+  $("importFile").addEventListener("change", ()=>{
+    const f=$("importFile").files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      try{
+        const d=normalize(JSON.parse(rd.result));
+        if(!d.sessions.length && !d.soh.length) throw new Error("empty");
+        S.pendingImport=d;
+        $("importSummary").textContent = "Backup has "+d.sessions.length+" charges and "+d.soh.length+" SoH readings. Merge keeps your current entries and adds new ones. Replace deletes what's on this phone first.";
+        $("importBox").hidden=false;
+      }catch(e){ setStatus("That file isn't a Charge Log backup. Choose the .json file you exported.","err"); }
+      $("importFile").value="";
+    };
+    rd.onerror=()=>setStatus("Couldn't read that file.","err");
+    rd.readAsText(f);
+  });
+  function finishImport(mode){
+    const d=S.pendingImport; if(!d) return;
+    if(mode==="replace"){ S.data = {...d, settings:{...d.settings}}; }
+    else {
+      const ids=new Set(S.data.sessions.map(s=>s.id)), sids=new Set(S.data.soh.map(s=>s.id));
+      S.data.sessions.push(...d.sessions.filter(s=>!ids.has(s.id)));
+      S.data.soh.push(...d.soh.filter(s=>!sids.has(s.id)));
+      S.data.settings = {...d.settings, ...S.data.settings};
+    }
+    S.pendingImport=null; $("importBox").hidden=true;
+    if(persist()){ fillSettings(); resetForm(); resetSohForm(); renderAll(); setStatus(mode==="replace"?"Log replaced from backup.":"Backup merged.","ok"); }
+  }
+  $("importMerge").onclick=()=>finishImport("merge");
+  $("importReplace").onclick=()=>finishImport("replace");
+  $("importCancel").onclick=()=>{ S.pendingImport=null; $("importBox").hidden=true; };
+
+  /* ---------- boot ---------- */
+  load(); fillSettings(); resetForm(true); resetSohForm(); restoreDraft(); renderAll();
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if(!standalone && /iPhone|iPad/.test(navigator.userAgent)) setStatus("Tip: tap Share → Add to Home Screen to install. It then opens offline like an app.");
+  if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
