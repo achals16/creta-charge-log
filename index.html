@@ -310,6 +310,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
+    <p class="small">App version 4 · 29 Nov 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -932,7 +933,10 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if(!standalone && /iPhone|iPad/.test(navigator.userAgent)) setStatus("Tip: tap Share → Add to Home Screen to install. It then opens offline like an app.");
   if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
-    navigator.serviceWorker.register("sw.js").catch(()=>{});
+    navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(reg=>{
+      const check=()=>{ if(navigator.onLine!==false) reg.update().catch(()=>{}); };
+      document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") check(); });
+    }).catch(()=>{});
   }
 })();
 </script>
