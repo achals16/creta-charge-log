@@ -90,7 +90,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .preview b{color:var(--ink)}
 .warnline{color:var(--warn);font-weight:500}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.scanbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}
+.scanbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
 .scanbtns .btn{padding:9px 6px;font-size:13px;line-height:1.25}
 .scanbtns .btn b{display:block;font-size:15px}
 .scanbtns .btn.done b{color:var(--ac)}
@@ -158,18 +158,18 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
 
     <form id="form" novalidate>
       <div class="scan" id="scanBox">
-        <label class="field"><span>Scan the cluster</span><textarea id="scanText" rows="2" placeholder="Tap here, then tap Scan Text and point at the cluster. Or paste text copied from a photo."></textarea></label>
+        <div class="scanbtns" role="group" aria-label="Which scan is this?">
+          <button class="btn ghost" type="button" data-step="0"><b>1</b> Before plug‑in</button>
+          <button class="btn ghost" type="button" data-step="1"><b>2</b> Charging started</button>
+          <button class="btn ghost" type="button" data-step="2"><b>3</b> Charge done</button>
+        </div>
+        <label class="field"><span id="scanLbl">Scan the cluster</span><textarea id="scanText" rows="2" placeholder="Tap here, then tap Scan Text and point at the cluster. Or paste text copied from a photo."></textarea></label>
         <div class="chips" id="scanChips"></div>
         <p class="small" id="lastScan" hidden></p>
-        <div class="scanbtns">
-          <button class="btn ghost" type="button" id="fillArrive" disabled><b>1</b> Before plug‑in</button>
-          <button class="btn ghost" type="button" id="fillStart" disabled><b>2</b> Charging started</button>
-          <button class="btn ghost" type="button" id="fillEnd" disabled><b>3</b> Charge done</button>
-        </div>
-        <div class="row"><button class="link" type="button" id="scanClear">Clear scan</button></div>
+        <div class="row"><button class="btn" type="button" id="fillBtn" disabled>Fill step 1</button><button class="link" type="button" id="scanClear">Clear scan</button></div>
         <details>
           <summary>How scanning works</summary>
-          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Scan Text sometimes inserts only one reading (say "79km"). If so, scan again: each scan is added to the box, and the chips show what has been found so far. A photo is more reliable: in Photos, Live Text with Select All picks up the whole screen. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Each charge has up to three scans, all optional:</p>
+          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Scan Text sometimes inserts only one reading (say "79km"). If so, scan again: each scan is added to the box, and the chips show what has been found so far. A photo is more reliable: in Photos, Live Text with Select All picks up the whole screen. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here.</p><p class="small">Each charge has up to three scans, all optional. Tap a step to choose it (the app moves to the next one for you), scan, then tap <b>Fill</b>:</p>
           <p class="small"><b>1 Before plug-in:</b> the cluster after you park, while it still shows the trip and km/kWh since the last charge (they reset once charging ends). Fills start SoC, range, odometer, trip and km/kWh.<br><b>2 Charging started:</b> the charging screen. Fills charger power, AC/DC and the time; start SoC and range only if step 1 was skipped.<br><b>3 Charge done:</b> the cluster when you unplug. Fills end SoC and range. The trip and km/kWh are ignored here because the car has reset them.</p>
           <p class="small">The form is kept as a draft between scans.</p>
         </details>
@@ -317,7 +317,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
-    <p class="small">App version 7 · 3 Dec 2026</p>
+    <p class="small">App version 8 · 3 Dec 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -329,7 +329,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   const KEY = "creta-charge-log-v1";
   const TYPE_LABEL = {ac_home:"AC home", ac_public:"AC public", dc:"DC fast"};
   const SRC_LABEL = {obd:"OBD app", service:"Hyundai service", other:"Other"};
-  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, scan:null, steps:[]};
+  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, scan:null, steps:[], cur:undefined, allDone:false};
   const DRAFT_KEY = "creta-charge-log-draft";
   const EXTRA_FIELDS = {rangeStart:"xRangeS", rangeEnd:"xRangeE", powerKw:"xPower", carKmKwh:"xCarEff", tripKm:"xTrip", tempC:"xTemp"};
   const EXTRA_KEYS = Object.keys(EXTRA_FIELDS);
@@ -680,7 +680,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     $("ts").value=nowLocal(); ["meter","cost","place","note","odo"].forEach(id=>$(id).value="");
     const lo=lastOdo(); $("odo").placeholder = lo!=null ? "last: "+lo : "e.g. 12450";
     $("start").value=30; $("end").value=80;
-    X.load(null); S.steps=[]; renderSteps(); renderExtra(); if(!keepDraft) clearDraft(); clearScan();
+    X.load(null); S.steps=[]; S.cur=undefined; S.allDone=false; renderSteps(); renderExtra(); if(!keepDraft) clearDraft(); clearScan();
     showTab("charge"); updatePreview();
   }
   function startEdit(id){
@@ -757,18 +757,32 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       const miss=[]; if(p.soc==null) miss.push("SoC %"); if(p.range==null) miss.push("range");
       if(miss.length) add("No "+miss.join(" or ")+" yet. Scan again to add it; new text is added below.","miss");
     }
-    $("fillArrive").disabled = $("fillStart").disabled = $("fillEnd").disabled = !any;
+    renderSteps(any);
   }
-  const STEP_BTNS=["fillArrive","fillStart","fillEnd"];
+  const STEP_NAMES=["Before plug\u2011in","Charging started","Charge done"];
+  const STEP_HINT=["Scan the cluster after parking","Scan the charging screen","Scan the cluster after unplugging"];
+  const nextStep = after => [0,1,2].find(i=>i>after && !S.steps.includes(i));
   function renderSteps(){
-    const next = S.editId ? -1 : [0,1,2].find(i=>!S.steps.includes(i) && !S.steps.some(j=>j>i));
-    STEP_BTNS.forEach((id,i)=>{
-      const b=$(id), done=S.steps.includes(i);
-      b.className="btn"+(i===next?"":" ghost")+(done?" done":"");
+    if(S.cur===undefined && !S.allDone) S.cur = nextStep(-1);
+    const cur = S.editId ? null : S.cur;
+    document.querySelectorAll(".scanbtns [data-step]").forEach(b=>{
+      const i=+b.dataset.step, done=S.steps.includes(i);
+      b.className="btn"+(i===cur?"":" ghost")+(done?" done":"");
+      b.setAttribute("aria-pressed", i===cur);
       b.firstChild.textContent = done ? "\u2713" : String(i+1);
     });
+    const p=S.scan, any = p && Object.keys(p).length, fb=$("fillBtn");
+    if(cur==null){ fb.textContent = S.editId ? "Tap a step to fill" : "All steps done. Check and save"; fb.disabled=true; }
+    else { fb.textContent = "Fill step "+(cur+1)+": "+STEP_NAMES[cur]; fb.disabled=!any; }
+    $("scanLbl").textContent = cur==null ? "Scan the cluster" : STEP_HINT[cur];
   }
-  function markStep(i){ if(!S.steps.includes(i)) S.steps.push(i); renderSteps(); }
+  function markStep(i){
+    if(!S.steps.includes(i)) S.steps.push(i);
+    S.cur = nextStep(i); S.allDone = S.cur===undefined; renderSteps();
+  }
+  document.querySelectorAll(".scanbtns [data-step]").forEach(b=>b.onclick=()=>{ S.cur=+b.dataset.step; S.allDone=false; renderSteps(); saveDraft(); });
+  const FILL=[];
+  $("fillBtn").onclick=()=>{ const c=S.editId?null:S.cur; if(c!=null && FILL[c]) FILL[c](); };
   function clearScan(){ $("scanText").value=""; S.prevScan=""; S.scan=null; renderScan(); }
   function keepLastScan(which){
     const raw=$("scanText").value.replace(/\s+/g," ").trim();
@@ -809,7 +823,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     keepLastScan(which); clearScan(); renderExtra(); updatePreview(); saveDraft();
   }
   // 1: parked, before plugging in. Trip and km/kWh still describe the drive since the last charge.
-  $("fillArrive").onclick=()=>{
+  FILL[0]=()=>{
     const p=S.scan; if(!p) return;
     if(p.soc!=null) $("start").value=p.soc;
     if(p.odo!=null) $("odo").value=p.odo;
@@ -822,7 +836,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     markStep(0); afterFill("before plug-in","Drive since last charge saved. Next: scan the charging screen after you plug in.");
   };
   // 2: charging screen. Start SoC and range only if step 1 didn't fill them (the bolt icon can garble the %).
-  $("fillStart").onclick=()=>{
+  FILL[1]=()=>{
     const p=S.scan; if(!p) return;
     const arrived = X.get('rangeStart')!=null;
     if(p.soc!=null && !arrived) $("start").value=p.soc;
@@ -836,7 +850,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     markStep(1); afterFill("charging started","Charge start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":""));
   };
   // 3: charge done. Trip and km/kWh have been reset by the car, so they are never taken from this scan.
-  $("fillEnd").onclick=()=>{
+  FILL[2]=()=>{
     const p=S.scan; if(!p) return;
     if(p.soc!=null) $("end").value=p.soc;
     if(p.odo!=null && $("odo").value==="") $("odo").value=p.odo;
@@ -855,7 +869,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   /* ---------- draft (kept between plug-in and unplug) ---------- */
   function saveDraft(){
     if(S.editId) return;
-    const d={type:typeVal(), start:+$("start").value, end:+$("end").value, ts:$("ts").value, odo:$("odo").value, meter:$("meter").value, cost:$("cost").value, place:$("place").value, note:$("note").value, extra:X.all(), steps:S.steps, savedAt:Date.now()};
+    const d={type:typeVal(), start:+$("start").value, end:+$("end").value, ts:$("ts").value, odo:$("odo").value, meter:$("meter").value, cost:$("cost").value, place:$("place").value, note:$("note").value, extra:X.all(), steps:S.steps, cur:S.cur, allDone:S.allDone, savedAt:Date.now()};
     try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }catch(e){}
   }
   function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
@@ -865,7 +879,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     const r=document.querySelector('input[name="type"][value="'+d.type+'"]'); if(r) r.checked=true;
     $("start").value=d.start; $("end").value=d.end; $("ts").value=d.ts||nowLocal();
     $("odo").value=d.odo||""; $("meter").value=d.meter||""; $("cost").value=d.cost||""; $("place").value=d.place||""; $("note").value=d.note||"";
-    X.load(d.extra); S.steps=Array.isArray(d.steps)?d.steps:[]; renderSteps(); renderExtra(); updatePreview();
+    X.load(d.extra); S.steps=Array.isArray(d.steps)?d.steps:[]; S.allDone=!!d.allDone; S.cur = d.cur!=null ? d.cur : (S.allDone?undefined:nextStep(-1)); renderSteps(); renderExtra(); updatePreview();
     const msg=$("formMsg"); msg.className="status"; msg.textContent="Unsaved charge from "+fmtDateTime(d.ts||nowLocal())+" restored.";
   }
   $("form").addEventListener("input", e=>{ if(e.target.id!=="scanText") saveDraft(); if(e.target.id && e.target.id.startsWith("x")) renderExtra(); });
