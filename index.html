@@ -90,6 +90,9 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .preview b{color:var(--ink)}
 .warnline{color:var(--warn);font-weight:500}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.scanbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}
+.scanbtns .btn{padding:9px 6px;font-size:13px;line-height:1.25}
+.scanbtns .btn b{display:block;font-size:15px}
 .btn{font:inherit;font-weight:600;padding:11px 18px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}
 .btn.soh{background:var(--soh);border-color:var(--soh)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
@@ -157,14 +160,17 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
         <label class="field"><span>Scan the cluster</span><textarea id="scanText" rows="2" placeholder="Tap here, then tap Scan Text and point at the cluster. Or paste text copied from a photo."></textarea></label>
         <div class="chips" id="scanChips"></div>
         <p class="small" id="lastScan" hidden></p>
-        <div class="row">
-          <button class="btn" type="button" id="fillStart" disabled>Use as start</button>
-          <button class="btn ghost" type="button" id="fillEnd" disabled>Use as end</button>
-          <button class="link" type="button" id="scanClear">Clear</button>
+        <div class="scanbtns">
+          <button class="btn ghost" type="button" id="fillArrive" disabled><b>1</b> Before plug-in</button>
+          <button class="btn" type="button" id="fillStart" disabled><b>2</b> Charging started</button>
+          <button class="btn ghost" type="button" id="fillEnd" disabled><b>3</b> Charge done</button>
         </div>
+        <div class="row"><button class="link" type="button" id="scanClear">Clear scan</button></div>
         <details>
           <summary>How scanning works</summary>
-          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Scan the charging screen when you plug in (Use as start) and the cluster when you unplug (Use as end). The form is kept as a draft in between.</p>
+          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Each charge has up to three scans, all optional:</p>
+          <p class="small"><b>1 Before plug-in:</b> the cluster after you park, while it still shows the trip and km/kWh since the last charge (they reset once charging ends). Fills start SoC, range, odometer, trip and km/kWh.<br><b>2 Charging started:</b> the charging screen. Fills charger power, AC/DC and the time; start SoC and range only if step 1 was skipped.<br><b>3 Charge done:</b> the cluster when you unplug. Fills end SoC and range. The trip and km/kWh are ignored here because the car has reset them.</p>
+          <p class="small">The form is kept as a draft between scans.</p>
         </details>
       </div>
       <div class="seg" role="radiogroup" aria-label="Charger type">
@@ -310,7 +316,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
-    <p class="small">App version 4 · 29 Nov 2026</p>
+    <p class="small">App version 5 · 2 Dec 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -380,9 +386,15 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       let cost = s.cost;
       if(cost==null && s.type==="ac_home" && s.meterKwh!=null && S.data.settings.tariff) cost = s.meterKwh*Number(S.data.settings.tariff);
       const r = {...s, added, costCalc:cost, eff:(s.meterKwh? added/s.meterKwh : null), km:null, used:null, whkm:null, flags:[]};
-      if(prev && s.odo!=null && prev.odo!=null){
-        const km = s.odo-prev.odo, used = (prev.end-s.start)/100*cap();
+      if(prev){
+        // km driven since the previous charge: odometer difference, else the car's trip meter
+        const km = (s.odo!=null && prev.odo!=null) ? s.odo-prev.odo : s.tripKm, used = (prev.end-s.start)/100*cap();
         if(km>0 && used>0.5){ r.km=km; r.used=used; r.whkm=used*1000/km; }
+        // range check: how much range the car showed being used vs km actually driven
+        if(km>0 && prev.rangeEnd!=null && s.rangeStart!=null){
+          const shown = prev.rangeEnd - s.rangeStart;
+          if(shown>=20){ r.rangeShown=shown; r.rangeDriven=km; r.rangeRatio=km/shown; }
+        }
       }
       if(s.start<10) r.flags.push("Started below 10%");
       if(s.type==="dc" && s.end>80) r.flags.push("DC above 80%");
@@ -428,6 +440,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     } else {
       const car = rows.filter(r=>r.carKmKwh!=null).slice(-10);
       if(car.length) box.append(chk("info", nf(car.reduce((s,r)=>s+r.carKmKwh,0)/car.length,1)+" km/kWh", "Driving consumption", "Car's own figure, average of last "+car.length+" scans"));
+    }
+    const rc = rows.filter(r=>r.rangeRatio!=null).slice(-10);
+    if(rc.length){
+      const shown=rc.reduce((s,r)=>s+r.rangeShown,0), driven=rc.reduce((s,r)=>s+r.rangeDriven,0), pct=Math.round(driven/shown*100);
+      box.append(chk(pct>=80?"good":"info", pct+"%", "Range you actually get", "Drove "+nf(driven)+" km for "+nf(shown)+" km of shown range ("+(rc.length>1?"last "+rc.length+" drives":"1 drive")+")"));
     }
     if(rows.length){
       const lastFull = rows.filter(r=>isAC(r.type)&&r.end>=100).map(r=>parseTs(r.ts).getTime()).sort((a,b)=>b-a)[0];
@@ -560,7 +577,8 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       if(r.whkm!=null) m.push(nf(r.km)+" km since last · "+nf(r.whkm)+" Wh/km");
       if(r.rangeStart!=null || r.rangeEnd!=null) m.push("range "+(r.rangeStart??"?")+"→"+(r.rangeEnd??"?")+" km");
       if(r.powerKw!=null) m.push(r.powerKw+" kW");
-      if(r.carKmKwh!=null) m.push("car "+r.carKmKwh+" km/kWh");
+      if(r.carKmKwh!=null) m.push("drive before: "+r.carKmKwh+" km/kWh"+(r.tripKm!=null?" over "+nf(r.tripKm)+" km":""));
+      if(r.rangeRatio!=null) m.push("range used "+nf(r.rangeShown)+" km, drove "+nf(r.rangeDriven)+" km ("+Math.round(r.rangeRatio*100)+"%)");
       if(r.tempC!=null) m.push(r.tempC+" °C");
       if(r.place) m.push(r.place);
       if(r.note) m.push(r.note);
@@ -736,7 +754,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       if(p.tripKm!=null) add("Trip "+p.tripKm+" km");
       if(p.tempC!=null) add(p.tempC+" °C");
     }
-    $("fillStart").disabled = $("fillEnd").disabled = !any;
+    $("fillArrive").disabled = $("fillStart").disabled = $("fillEnd").disabled = !any;
   }
   function clearScan(){ $("scanText").value=""; S.scan=null; renderScan(); }
   function keepLastScan(which){
@@ -755,35 +773,55 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(e.tempC!=null) b.push(e.tempC+" °C");
     $("moreSummary").textContent = "Range, power & more" + (b.length? " · "+b.join(" · ") : "");
   }
-  $("fillStart").onclick=()=>{
+  // Trip and km/kWh read 0 right after charging (the car resets them), so zeros are ignored.
+  const nz = v => v!=null && v>0;
+  function setPower(p){
+    if(p.powerKw==null) return;
+    X.set('powerKw',p.powerKw);
+    if(p.powerKw>25) $("t-dc").checked=true; else if(typeVal()==="dc") $("t-home").checked=true;
+  }
+  function afterFill(which,msgText){
+    if(+$("end").value<=+$("start").value) $("end").value = typeVal()==="dc"?80:Math.max(80,+$("start").value+1);
+    const msg=$("formMsg"); msg.className="status ok"; msg.textContent=msgText;
+    keepLastScan(which); clearScan(); renderExtra(); updatePreview(); saveDraft();
+  }
+  // 1: parked, before plugging in. Trip and km/kWh still describe the drive since the last charge.
+  $("fillArrive").onclick=()=>{
     const p=S.scan; if(!p) return;
     if(p.soc!=null) $("start").value=p.soc;
     if(p.odo!=null) $("odo").value=p.odo;
     if(p.range!=null) X.set('rangeStart',p.range);
-    if(p.powerKw!=null){
-      X.set('powerKw',p.powerKw);
-      if(p.powerKw>25) $("t-dc").checked=true; else if(typeVal()==="dc") $("t-home").checked=true;
-    }
-    if(p.kmkwh!=null) X.set('carKmKwh',p.kmkwh);
-    if(p.tripKm!=null) X.set('tripKm',p.tripKm);
+    if(nz(p.kmkwh)) X.set('carKmKwh',p.kmkwh);
+    if(nz(p.tripKm)) X.set('tripKm',p.tripKm);
     if(p.tempC!=null) X.set('tempC',p.tempC);
+    setPower(p);
     if(!S.editId) $("ts").value=nowLocal();
-    if(+$("end").value<=+$("start").value) $("end").value = typeVal()==="dc"?80:Math.max(80,+$("start").value+1);
-    const msg=$("formMsg"); msg.className="status ok";
-    msg.textContent = "Start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":"");
-    keepLastScan("start"); clearScan(); renderExtra(); updatePreview(); saveDraft();
+    afterFill("before plug-in","Drive since last charge saved. Next: scan the charging screen after you plug in.");
   };
+  // 2: charging screen. Start SoC and range only if step 1 didn't fill them (the bolt icon can garble the %).
+  $("fillStart").onclick=()=>{
+    const p=S.scan; if(!p) return;
+    const arrived = X.get('rangeStart')!=null;
+    if(p.soc!=null && !arrived) $("start").value=p.soc;
+    if(p.range!=null && !arrived) X.set('rangeStart',p.range);
+    if(p.odo!=null && $("odo").value==="") $("odo").value=p.odo;
+    setPower(p);
+    if(nz(p.kmkwh) && X.get('carKmKwh')==null) X.set('carKmKwh',p.kmkwh);
+    if(nz(p.tripKm) && X.get('tripKm')==null) X.set('tripKm',p.tripKm);
+    if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
+    if(!S.editId) $("ts").value=nowLocal();
+    afterFill("charging started","Charge start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":""));
+  };
+  // 3: charge done. Trip and km/kWh have been reset by the car, so they are never taken from this scan.
   $("fillEnd").onclick=()=>{
     const p=S.scan; if(!p) return;
     if(p.soc!=null) $("end").value=p.soc;
     if(p.odo!=null && $("odo").value==="") $("odo").value=p.odo;
     if(p.range!=null) X.set('rangeEnd',p.range);
-    if(p.powerKw!=null && X.get('powerKw')==null) X.set('powerKw',p.powerKw);
-    if(p.kmkwh!=null && X.get('carKmKwh')==null) X.set('carKmKwh',p.kmkwh);
-    if(p.tripKm!=null && X.get('tripKm')==null) X.set('tripKm',p.tripKm);
+    if(p.powerKw!=null && X.get('powerKw')==null) setPower(p);
     if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
     const msg=$("formMsg"); msg.className="status ok"; msg.textContent="End filled. Check and save.";
-    keepLastScan("end"); clearScan(); renderExtra(); updatePreview(); saveDraft();
+    keepLastScan("charge done"); clearScan(); renderExtra(); updatePreview(); saveDraft();
   };
   $("sohScan").addEventListener("input",()=>{
     const v=parseSoh($("sohScan").value), m=$("sohScanMsg");
