@@ -2,7 +2,7 @@
 // Page: network first (3 s timeout), so updates show on the next launch when online.
 // Other files: cache first, refreshed in the background.
 // Every network fetch bypasses the browser's HTTP cache (GitHub Pages sets max-age=600).
-const VERSION = "charge-log-v8";
+const VERSION = "charge-log-v9";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
