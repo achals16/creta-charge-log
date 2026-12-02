@@ -168,7 +168,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
         <div class="row"><button class="link" type="button" id="scanClear">Clear scan</button></div>
         <details>
           <summary>How scanning works</summary>
-          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Each charge has up to three scans, all optional:</p>
+          <p class="small" style="margin-top:6px">Make sure the cursor is in this scan box before you tap Scan Text, because iOS types into whichever box is active. Scan Text sometimes inserts only one reading (say "79km"). If so, scan again: each scan is added to the box, and the chips show what has been found so far. A photo is more reliable: in Photos, Live Text with Select All picks up the whole screen. Everything runs on your iPhone, no internet needed. <b>Live:</b> tap the box, tap it again, choose <b>Scan Text</b> (or the scan icon on the keyboard), point at the cluster and tap Insert. <b>From a photo:</b> open it in Photos, tap the Live Text icon, Select All, Copy, then paste here. Each charge has up to three scans, all optional:</p>
           <p class="small"><b>1 Before plug-in:</b> the cluster after you park, while it still shows the trip and km/kWh since the last charge (they reset once charging ends). Fills start SoC, range, odometer, trip and km/kWh.<br><b>2 Charging started:</b> the charging screen. Fills charger power, AC/DC and the time; start SoC and range only if step 1 was skipped.<br><b>3 Charge done:</b> the cluster when you unplug. Fills end SoC and range. The trip and km/kWh are ignored here because the car has reset them.</p>
           <p class="small">The form is kept as a draft between scans.</p>
         </details>
@@ -316,7 +316,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
-    <p class="small">App version 5 · 2 Dec 2026</p>
+    <p class="small">App version 6 · 2 Dec 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -753,17 +753,29 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       if(p.kmkwh!=null) add("Car "+p.kmkwh+" km/kWh");
       if(p.tripKm!=null) add("Trip "+p.tripKm+" km");
       if(p.tempC!=null) add(p.tempC+" °C");
+      const miss=[]; if(p.soc==null) miss.push("SoC %"); if(p.range==null) miss.push("range");
+      if(miss.length) add("No "+miss.join(" or ")+" yet. Scan again to add it; new text is added below.","miss");
     }
     $("fillArrive").disabled = $("fillStart").disabled = $("fillEnd").disabled = !any;
   }
-  function clearScan(){ $("scanText").value=""; S.scan=null; renderScan(); }
+  function clearScan(){ $("scanText").value=""; S.prevScan=""; S.scan=null; renderScan(); }
   function keepLastScan(which){
     const raw=$("scanText").value.replace(/\s+/g," ").trim();
     if(!raw) return;
     $("lastScan").textContent = "Last scan ("+which+") read: \u201c"+raw.slice(0,160)+"\u201d. If a number is wrong, fix it in the form below.";
     $("lastScan").hidden=false;
   }
-  $("scanText").addEventListener("input",()=>{ const v=$("scanText").value; S.scan = v.trim()? parseCluster(v, lastOdo()) : null; renderScan(); });
+  // Scan Text often inserts only part of the screen, so several scans can be added to the box.
+  // Each insert is put on its own line so readings like "79km" and "21%" don't run together.
+  $("scanText").addEventListener("input",()=>{
+    const el=$("scanText"), prev=S.prevScan||"";
+    let v=el.value;
+    if(prev && v.length>prev.length+1 && v.startsWith(prev) && !/\s$/.test(prev) && !/^\s/.test(v.slice(prev.length))){
+      v = prev+"\n"+v.slice(prev.length); el.value=v;
+    }
+    S.prevScan=v;
+    S.scan = v.trim()? parseCluster(v, lastOdo()) : null; renderScan();
+  });
   $("scanClear").onclick=clearScan;
   function renderExtra(){
     const e=X.all(), b=[];
