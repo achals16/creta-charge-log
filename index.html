@@ -93,6 +93,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .scanbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}
 .scanbtns .btn{padding:9px 6px;font-size:13px;line-height:1.25}
 .scanbtns .btn b{display:block;font-size:15px}
+.scanbtns .btn.done b{color:var(--ac)}
 .btn{font:inherit;font-weight:600;padding:11px 18px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}
 .btn.soh{background:var(--soh);border-color:var(--soh)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
@@ -161,8 +162,8 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
         <div class="chips" id="scanChips"></div>
         <p class="small" id="lastScan" hidden></p>
         <div class="scanbtns">
-          <button class="btn ghost" type="button" id="fillArrive" disabled><b>1</b> Before plug-in</button>
-          <button class="btn" type="button" id="fillStart" disabled><b>2</b> Charging started</button>
+          <button class="btn ghost" type="button" id="fillArrive" disabled><b>1</b> Before plug‑in</button>
+          <button class="btn ghost" type="button" id="fillStart" disabled><b>2</b> Charging started</button>
           <button class="btn ghost" type="button" id="fillEnd" disabled><b>3</b> Charge done</button>
         </div>
         <div class="row"><button class="link" type="button" id="scanClear">Clear scan</button></div>
@@ -316,7 +317,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
-    <p class="small">App version 6 · 2 Dec 2026</p>
+    <p class="small">App version 7 · 3 Dec 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -328,7 +329,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   const KEY = "creta-charge-log-v1";
   const TYPE_LABEL = {ac_home:"AC home", ac_public:"AC public", dc:"DC fast"};
   const SRC_LABEL = {obd:"OBD app", service:"Hyundai service", other:"Other"};
-  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, scan:null};
+  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, scan:null, steps:[]};
   const DRAFT_KEY = "creta-charge-log-draft";
   const EXTRA_FIELDS = {rangeStart:"xRangeS", rangeEnd:"xRangeE", powerKw:"xPower", carKmKwh:"xCarEff", tripKm:"xTrip", tempC:"xTemp"};
   const EXTRA_KEYS = Object.keys(EXTRA_FIELDS);
@@ -679,7 +680,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     $("ts").value=nowLocal(); ["meter","cost","place","note","odo"].forEach(id=>$(id).value="");
     const lo=lastOdo(); $("odo").placeholder = lo!=null ? "last: "+lo : "e.g. 12450";
     $("start").value=30; $("end").value=80;
-    X.load(null); renderExtra(); if(!keepDraft) clearDraft(); clearScan();
+    X.load(null); S.steps=[]; renderSteps(); renderExtra(); if(!keepDraft) clearDraft(); clearScan();
     showTab("charge"); updatePreview();
   }
   function startEdit(id){
@@ -688,7 +689,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     document.querySelector('input[name="type"][value="'+r.type+'"]').checked=true;
     $("start").value=r.start; $("end").value=r.end; $("ts").value=r.ts;
     $("odo").value=r.odo??""; $("meter").value=r.meterKwh??""; $("cost").value=r.cost??""; $("place").value=r.place||""; $("note").value=r.note||"";
-    X.load(r); renderExtra();
+    X.load(r); renderSteps(); renderExtra();
     showTab("charge"); updatePreview(); $("h-log").scrollIntoView({behavior:"smooth",block:"start"});
   }
 
@@ -758,6 +759,16 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     }
     $("fillArrive").disabled = $("fillStart").disabled = $("fillEnd").disabled = !any;
   }
+  const STEP_BTNS=["fillArrive","fillStart","fillEnd"];
+  function renderSteps(){
+    const next = S.editId ? -1 : [0,1,2].find(i=>!S.steps.includes(i) && !S.steps.some(j=>j>i));
+    STEP_BTNS.forEach((id,i)=>{
+      const b=$(id), done=S.steps.includes(i);
+      b.className="btn"+(i===next?"":" ghost")+(done?" done":"");
+      b.firstChild.textContent = done ? "\u2713" : String(i+1);
+    });
+  }
+  function markStep(i){ if(!S.steps.includes(i)) S.steps.push(i); renderSteps(); }
   function clearScan(){ $("scanText").value=""; S.prevScan=""; S.scan=null; renderScan(); }
   function keepLastScan(which){
     const raw=$("scanText").value.replace(/\s+/g," ").trim();
@@ -808,7 +819,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(p.tempC!=null) X.set('tempC',p.tempC);
     setPower(p);
     if(!S.editId) $("ts").value=nowLocal();
-    afterFill("before plug-in","Drive since last charge saved. Next: scan the charging screen after you plug in.");
+    markStep(0); afterFill("before plug-in","Drive since last charge saved. Next: scan the charging screen after you plug in.");
   };
   // 2: charging screen. Start SoC and range only if step 1 didn't fill them (the bolt icon can garble the %).
   $("fillStart").onclick=()=>{
@@ -822,7 +833,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(nz(p.tripKm) && X.get('tripKm')==null) X.set('tripKm',p.tripKm);
     if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
     if(!S.editId) $("ts").value=nowLocal();
-    afterFill("charging started","Charge start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":""));
+    markStep(1); afterFill("charging started","Charge start filled. Draft kept until you save."+(p.remainMin!=null?" Car says full in "+fmtMin(p.remainMin)+".":""));
   };
   // 3: charge done. Trip and km/kWh have been reset by the car, so they are never taken from this scan.
   $("fillEnd").onclick=()=>{
@@ -833,7 +844,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(p.powerKw!=null && X.get('powerKw')==null) setPower(p);
     if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
     const msg=$("formMsg"); msg.className="status ok"; msg.textContent="End filled. Check and save.";
-    keepLastScan("charge done"); clearScan(); renderExtra(); updatePreview(); saveDraft();
+    markStep(2); keepLastScan("charge done"); clearScan(); renderExtra(); updatePreview(); saveDraft();
   };
   $("sohScan").addEventListener("input",()=>{
     const v=parseSoh($("sohScan").value), m=$("sohScanMsg");
@@ -844,7 +855,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   /* ---------- draft (kept between plug-in and unplug) ---------- */
   function saveDraft(){
     if(S.editId) return;
-    const d={type:typeVal(), start:+$("start").value, end:+$("end").value, ts:$("ts").value, odo:$("odo").value, meter:$("meter").value, cost:$("cost").value, place:$("place").value, note:$("note").value, extra:X.all(), savedAt:Date.now()};
+    const d={type:typeVal(), start:+$("start").value, end:+$("end").value, ts:$("ts").value, odo:$("odo").value, meter:$("meter").value, cost:$("cost").value, place:$("place").value, note:$("note").value, extra:X.all(), steps:S.steps, savedAt:Date.now()};
     try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }catch(e){}
   }
   function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
@@ -854,7 +865,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     const r=document.querySelector('input[name="type"][value="'+d.type+'"]'); if(r) r.checked=true;
     $("start").value=d.start; $("end").value=d.end; $("ts").value=d.ts||nowLocal();
     $("odo").value=d.odo||""; $("meter").value=d.meter||""; $("cost").value=d.cost||""; $("place").value=d.place||""; $("note").value=d.note||"";
-    X.load(d.extra); renderExtra(); updatePreview();
+    X.load(d.extra); S.steps=Array.isArray(d.steps)?d.steps:[]; renderSteps(); renderExtra(); updatePreview();
     const msg=$("formMsg"); msg.className="status"; msg.textContent="Unsaved charge from "+fmtDateTime(d.ts||nowLocal())+" restored.";
   }
   $("form").addEventListener("input", e=>{ if(e.target.id!=="scanText") saveDraft(); if(e.target.id && e.target.id.startsWith("x")) renderExtra(); });
