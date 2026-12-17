@@ -407,11 +407,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       const added = Math.max(0,(s.end-s.start))/100*cap();
       let cost = s.cost;
       if(cost==null && s.type==="ac_home" && s.meterKwh!=null && S.data.settings.tariff) cost = s.meterKwh*Number(S.data.settings.tariff);
-      const r = {...s, added, costCalc:cost, eff:(s.meterKwh? added/s.meterKwh : null), km:null, used:null, whkm:null, flags:[]};
+      const r = {...s, added, costCalc:cost, eff:(s.meterKwh? added/s.meterKwh : null), km:null, used:null, calcKmKwh:null, flags:[]};
       if(prev){
         // km driven since the previous charge: odometer difference, else the car's trip meter
         const km = (s.odo!=null && prev.odo!=null) ? s.odo-prev.odo : s.tripKm, used = (prev.end-s.start)/100*cap();
-        if(km>0 && used>0.5){ r.km=km; r.used=used; r.whkm=used*1000/km; }
+        if(km>0 && used>0.5){ r.km=km; r.used=used; r.calcKmKwh=km/used; }
         // range check: how much range the car showed being used vs km actually driven
         if(km>0 && prev.rangeEnd!=null && s.rangeStart!=null){
           const shown = prev.rangeEnd - s.rangeStart;
@@ -455,10 +455,10 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
         box.append(chk("info", Math.round(avg(effs)*100)+"%", "Charging efficiency", parts.join(" · ")+" (battery kWh ÷ charger kWh)"));
       }
     }
-    const cons = rows.filter(r=>r.whkm!=null).slice(-10);
+    const cons = rows.filter(r=>r.calcKmKwh!=null).slice(-10);
     if(cons.length){
       const km=cons.reduce((s,r)=>s+r.km,0), used=cons.reduce((s,r)=>s+r.used,0);
-      box.append(chk("info", nf(km/used,1)+" km/kWh", "Driving consumption", nf(used*1000/km)+" Wh/km over last "+nf(km)+" km"));
+      box.append(chk("info", nf(km/used,1)+" km/kWh", "Driving consumption", "By SoC, over last "+nf(km)+" km"));
     } else {
       const car = rows.filter(r=>r.carKmKwh!=null).slice(-10);
       if(car.length) box.append(chk("info", nf(car.reduce((s,r)=>s+r.carKmKwh,0)/car.length,1)+" km/kWh", "Driving consumption", "Car's own figure, average of last "+car.length+" scans"));
@@ -600,7 +600,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       fill.style.left=r.start+"%"; fill.style.width=Math.max(1,r.end-r.start)+"%"; bar.append(fill);
       sum.append(top,main,bar);
       // the drive that ended at this charge
-      const kmkwh = r.carKmKwh!=null ? r.carKmKwh : (r.whkm ? 1000/r.whkm : null);
+      const kmkwh = r.carKmKwh!=null ? r.carKmKwh : r.calcKmKwh;
       const dp=[];
       if(r.km!=null) dp.push(nf(r.km)+" km"); else if(r.tripKm!=null) dp.push(nf(r.tripKm)+" km");
       if(kmkwh!=null) dp.push(nf(kmkwh,1)+" km/kWh");
@@ -615,7 +615,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       if(r.powerKw!=null) rows.push(["Charger power", r.powerKw+" kW"]);
       if(r.meterKwh!=null) rows.push(["From charger", r.meterKwh+" kWh"+(r.eff!=null?" ("+Math.round(r.eff*100)+"% efficient)":"")]);
       if(r.costCalc!=null) rows.push(["Cost", "₹"+nf(r.costCalc)+(r.meterKwh?" (₹"+nf(r.costCalc/r.meterKwh,1)+"/kWh)":"")]);
-      if(r.km!=null) rows.push(["Driven since last", nf(r.km)+" km"+(r.whkm!=null?" · "+nf(r.whkm)+" Wh/km by SoC":"")]);
+      if(r.km!=null) rows.push(["Driven since last", nf(r.km)+" km"+(r.calcKmKwh!=null?" · "+nf(r.calcKmKwh,1)+" km/kWh by SoC":"")]);
       if(r.carKmKwh!=null) rows.push(["Car's figure", r.carKmKwh+" km/kWh"+(r.tripKm!=null?" over "+nf(r.tripKm)+" km":"")]);
       if(r.rangeRatio!=null) rows.push(["Range check", "used "+nf(r.rangeShown)+" km of range, drove "+nf(r.rangeDriven)+" km"]);
       if(r.tempC!=null) rows.push(["Outside", r.tempC+" °C"]);
@@ -996,8 +996,8 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   };
   $("expCsv").onclick = ()=>{
     const rows=enrich();
-    const lines=[["datetime","type","start_soc","end_soc","battery_kwh","charger_kwh","efficiency","odometer_km","cost_inr","km_since_last","wh_per_km","range_start_km","range_end_km","power_kw","car_km_per_kwh","car_trip_km","temp_c","place","note"].join(",")];
-    rows.forEach(r=>lines.push([r.ts,r.type,r.start,r.end,r.added.toFixed(2),r.meterKwh,r.eff!=null?r.eff.toFixed(3):"",r.odo,r.costCalc!=null?r.costCalc.toFixed(2):"",r.km,r.whkm!=null?Math.round(r.whkm):"",r.rangeStart,r.rangeEnd,r.powerKw,r.carKmKwh,r.tripKm,r.tempC,r.place,r.note].map(csvQ).join(",")));
+    const lines=[["datetime","type","start_soc","end_soc","battery_kwh","charger_kwh","efficiency","odometer_km","cost_inr","km_since_last","km_per_kwh","range_start_km","range_end_km","power_kw","car_km_per_kwh","car_trip_km","temp_c","place","note"].join(",")];
+    rows.forEach(r=>lines.push([r.ts,r.type,r.start,r.end,r.added.toFixed(2),r.meterKwh,r.eff!=null?r.eff.toFixed(3):"",r.odo,r.costCalc!=null?r.costCalc.toFixed(2):"",r.km,r.calcKmKwh!=null?r.calcKmKwh.toFixed(2):"",r.rangeStart,r.rangeEnd,r.powerKw,r.carKmKwh,r.tripKm,r.tempC,r.place,r.note].map(csvQ).join(",")));
     saveFile("creta-charges-"+stamp()+".csv", lines.join("\n"), "text/csv");
   };
   $("expSohCsv").onclick = ()=>{
