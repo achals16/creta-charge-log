@@ -70,6 +70,10 @@ form{display:flex;flex-direction:column;gap:14px}
 .soc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .socbox{display:flex;flex-direction:column;gap:6px;min-width:0}
 .big{font-family:var(--display);font-size:2.2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.socrow{display:flex;align-items:center;gap:8px}
+.socrow .big{min-width:3.2ch}
+.stepbtn{font:inherit;font-weight:700;font-size:1.05rem;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1}
+.stepbtn:active{background:var(--ac-soft);border-color:var(--ac);color:var(--ac)}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .quick button{font:inherit;font-size:.82rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 input[type=range]{width:100%;accent-color:var(--ac)}
@@ -82,7 +86,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .scan.soh{border-color:var(--soh);background:var(--soh-soft)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:.8rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-variant-numeric:tabular-nums}
-.chip.miss{font-weight:400;color:var(--muted)}
+.chip.miss{font-weight:400;color:var(--muted);opacity:.6;border-style:dashed}
 .extra{font-size:.82rem;color:var(--muted)}
 .field input,.field select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0;-webkit-appearance:none;appearance:none}
 .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
@@ -103,13 +107,26 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 details summary{cursor:pointer;font-weight:600;font-size:.9rem}
 
 /* Charts */
+.charthead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chartbox svg{display:block}
 .legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 
 /* Lists */
-.list{display:flex;flex-direction:column}
+.list{display:flex;flex-direction:column;gap:8px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.fbtn{font:inherit;font-size:.8rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+.fbtn[aria-pressed="true"]{background:var(--ac-soft);border-color:var(--ac);color:var(--ac);font-weight:600}
+.mgroup{border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+.mgroup>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mgroup>summary::-webkit-details-marker{display:none}
+.mgroup[open]>summary{border-bottom:1px solid var(--line)}
+.mtitle{font-family:var(--display);font-weight:700;font-size:.98rem;color:var(--ink)}
+.mtitle::before{content:"▸ ";color:var(--muted);font-size:.8rem}
+.mgroup[open]>.mhead .mtitle::before{content:"▾ "}
+.mmeta{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.mbody{background:var(--surface);padding:0 12px}
 .item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
 .item:first-child{border-top:0}
 .citem{border-top:1px solid var(--line)}
@@ -202,13 +219,21 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       <div class="soc">
         <div class="socbox">
           <span class="eyebrow">Start SoC</span>
-          <div class="big"><span id="startOut">30</span>%</div>
+          <div class="socrow">
+            <button type="button" class="stepbtn" data-for="start" data-d="-1" aria-label="Decrease start SoC">−</button>
+            <div class="big"><span id="startOut">30</span>%</div>
+            <button type="button" class="stepbtn" data-for="start" data-d="1" aria-label="Increase start SoC">+</button>
+          </div>
           <input type="range" id="start" min="0" max="100" value="30" aria-label="Start state of charge">
           <div class="quick" data-for="start"><button type="button" data-v="10">10</button><button type="button" data-v="20">20</button><button type="button" data-v="30">30</button><button type="button" data-v="40">40</button></div>
         </div>
         <div class="socbox">
           <span class="eyebrow">End SoC</span>
-          <div class="big"><span id="endOut">80</span>%</div>
+          <div class="socrow">
+            <button type="button" class="stepbtn" data-for="end" data-d="-1" aria-label="Decrease end SoC">−</button>
+            <div class="big"><span id="endOut">80</span>%</div>
+            <button type="button" class="stepbtn" data-for="end" data-d="1" aria-label="Increase end SoC">+</button>
+          </div>
           <input type="range" id="end" min="0" max="100" value="80" aria-label="End state of charge">
           <div class="quick" data-for="end"><button type="button" data-v="80">80</button><button type="button" data-v="90">90</button><button type="button" data-v="100">100</button></div>
         </div>
@@ -277,9 +302,13 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   </section>
 
   <section class="panel" aria-labelledby="h-chart">
-    <h2 id="h-chart">Charge windows</h2>
-    <div class="legend"><span><i style="background:var(--ac)"></i>AC</span><span><i style="background:var(--dc)"></i>DC</span><span>Dashed line marks 80%</span></div>
+    <div class="charthead">
+      <h2 id="h-chart">Charge windows</h2>
+      <div class="filters" id="chartSpan" role="group" aria-label="Chart range"></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--ac)"></i>AC</span><span><i style="background:var(--dc)"></i>DC</span><span>Dashed line marks 80% · tap a bar</span></div>
     <div class="chartbox" id="chart"></div>
+    <p class="small" id="chartPick" hidden></p>
   </section>
 
   <section class="panel" aria-labelledby="h-soh">
@@ -290,9 +319,9 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
 
   <section class="panel" aria-labelledby="h-list">
     <h2 id="h-list">Charges</h2>
-    <p class="small" id="listHint" style="margin-top:-8px">Tap a charge for details, edit or delete.</p>
+    <p class="small" id="listHint" style="margin-top:-8px">Tap a month to expand, or a charge for details, edit or delete.</p>
+    <div class="filters" id="chargeFilters" role="group" aria-label="Filter charges"></div>
     <div class="list" id="list"></div>
-    <button class="btn ghost more" type="button" id="moreBtn" hidden>Show more</button>
   </section>
 
   <section class="panel" aria-labelledby="h-data">
@@ -338,7 +367,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     <div class="rule"><span class="tag gp">Common practice</span><p>Set the in-car charge limit to 80–90% for daily use. Charge to 100% before a long trip and drive soon after.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>A slow AC charge to 100% about once a month helps the battery system recalibrate. Check your owner's manual for Hyundai's exact interval.</p></div>
     <div class="rule"><span class="tag gp">Common practice</span><p>SoH usually drops a few percent in the first year, then more slowly. Many EV battery warranties cover capacity falling below about 70% within the warranty period. Confirm the figure in your Creta warranty booklet.</p></div>
-    <p class="small">App version 11 · 25 Dec 2026</p>
+    <p class="small">App version 12 · 25 Dec 2026</p>
     <p class="small">Thresholds used here (DC over 25% of charges, starts below 10%, 35 days since a full AC charge) are rules of thumb, not Hyundai limits.</p>
   </section>
 </div>
@@ -350,7 +379,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   const KEY = "creta-charge-log-v1";
   const TYPE_LABEL = {ac_home:"AC home", ac_public:"AC public", dc:"DC fast"};
   const SRC_LABEL = {obd:"OBD app", service:"Hyundai service", other:"Other"};
-  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, shown:40, pendingImport:null, scan:null, steps:[], cur:undefined, allDone:false};
+  const S = {data:{version:1, sessions:[], soh:[], settings:{cap:42}}, editId:null, sohEditId:null, filter:"all", openMonths:null, chartSpan:15, pendingImport:null, scan:null, steps:[], cur:undefined, allDone:false};
   const DRAFT_KEY = "creta-charge-log-draft";
   const EXTRA_FIELDS = {rangeStart:"xRangeS", rangeEnd:"xRangeE", powerKw:"xPower", carKmKwh:"xCarEff", tripKm:"xTrip", tempC:"xTemp"};
   const EXTRA_KEYS = Object.keys(EXTRA_FIELDS);
@@ -517,26 +546,41 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   function svgEl(svg,t,a,text){ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); if(text!=null) e.textContent=text; svg.append(e); return e; }
   const FONT = "system-ui,-apple-system,sans-serif";
   function renderChart(rows){
-    const box=$("chart"); box.replaceChildren();
-    const data = rows.slice(-30);
-    if(!data.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="Each charge shows here as a bar from start to end SoC."; box.append(p); return; }
+    const box=$("chart"), sbox=$("chartSpan"), pick=$("chartPick");
+    box.replaceChildren(); sbox.replaceChildren(); pick.hidden=true; pick.textContent="";
+    if(!rows.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="Each charge shows here as a bar from start to end SoC."; box.append(p); return; }
+    [[15,"Last 15"],[30,"Last 30"],[0,"All"]].forEach(([n,lbl])=>{
+      const b=document.createElement("button"); b.type="button"; b.className="fbtn"; b.textContent=lbl;
+      b.setAttribute("aria-pressed", S.chartSpan===n?"true":"false");
+      b.onclick=()=>{ S.chartSpan=n; renderChart(rows); };
+      sbox.append(b);
+    });
+    const data = S.chartSpan ? rows.slice(-S.chartSpan) : rows;
     const W=Math.max(320, data.length*22+48), H=200, L=36, R=8, T=10, B=24;
     const step=(W-L-R)/data.length, bw=Math.min(14,step*0.6);
     const y = v => T + (100-v)/100*(H-T-B);
     const svg=document.createElementNS(NS,"svg"); svg.setAttribute("viewBox","0 0 "+W+" "+H); svg.setAttribute("width",W); svg.setAttribute("height",H);
-    svg.setAttribute("role","img"); svg.setAttribute("aria-label","Start and end SoC for the last "+data.length+" charges");
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label","Start and end SoC for "+(S.chartSpan?"the last "+data.length:"all "+data.length)+" charges");
     [0,20,40,60,80,100].forEach(v=>{
       const a={x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v===80?"var(--muted)":"var(--line)","stroke-width":1}; if(v===80) a["stroke-dasharray"]="5 4";
       svgEl(svg,"line",a);
       svgEl(svg,"text",{x:L-6,y:y(v)+4,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},v+"%");
     });
+    let activeRect=null;
     data.forEach((r,i)=>{
       const cx=L+i*step+step/2, top=y(Math.max(r.start,r.end)), h=Math.max(2,Math.abs(y(r.start)-y(r.end)));
-      const rect=svgEl(svg,"rect",{x:cx-bw/2,y:top,width:bw,height:h,rx:3,fill:r.type==="dc"?"var(--dc)":"var(--ac)"});
-      const tt=document.createElementNS(NS,"title"); tt.textContent=fmtDateTime(r.ts)+" · "+TYPE_LABEL[r.type]+" · "+r.start+"→"+r.end+"%"; rect.append(tt);
+      const rect=svgEl(svg,"rect",{x:cx-bw/2,y:top,width:bw,height:h,rx:3,fill:r.type==="dc"?"var(--dc)":"var(--ac)",style:"cursor:pointer"});
+      const info=fmtDate(r.ts)+" · "+TYPE_LABEL[r.type]+(r.place?" · "+r.place:"")+" · "+r.start+"% → "+r.end+"% (+"+nf(r.added,1)+" kWh)";
+      const tt=document.createElementNS(NS,"title"); tt.textContent=info; rect.append(tt);
+      rect.addEventListener("click",()=>{
+        if(activeRect) activeRect.removeAttribute("stroke");
+        activeRect=rect; rect.setAttribute("stroke","var(--ink)"); rect.setAttribute("stroke-width","2");
+        pick.textContent=info; pick.hidden=false;
+      });
     });
-    svgEl(svg,"text",{x:L,y:H-6,"font-size":11,fill:"var(--muted)","font-family":FONT},"Oldest");
-    svgEl(svg,"text",{x:W-R,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},"Latest");
+    const d0=fmtDate(data[0].ts), d1=fmtDate(data[data.length-1].ts);
+    svgEl(svg,"text",{x:L,y:H-6,"font-size":11,fill:"var(--muted)","font-family":FONT},d0);
+    if(data.length>1) svgEl(svg,"text",{x:W-R,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":FONT},d1);
     box.append(svg);
   }
   function renderSohChart(){
@@ -583,54 +627,101 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     return d;
   }
   function renderList(rows){
-    const box=$("list"); box.replaceChildren();
-    if(!rows.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="No charges yet. They'll be listed here, newest first."; box.append(p); $("moreBtn").hidden=true; return; }
-    const desc = rows.slice().reverse();
+    const box=$("list"), fbox=$("chargeFilters");
+    box.replaceChildren(); fbox.replaceChildren();
+    if(!rows.length){ const p=document.createElement("p"); p.className="empty"; p.textContent="No charges yet. They'll be listed here, newest first."; box.append(p); return; }
     const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
-    const thisYear=new Date().getFullYear();
-    desc.slice(0,S.shown).forEach(r=>{
-      const d=parseTs(r.ts), isDc=r.type==="dc";
-      const when = isNaN(d) ? r.ts : d.toLocaleDateString("en-IN",{day:"numeric",month:"short",...(d.getFullYear()!==thisYear?{year:"numeric"}:{})})+" · "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
-      const it=el("details","citem"), sum=el("summary");
-      const top=el("div","ctop"); top.append(el("span","cdate",when));
-      if(r.place) top.append(el("span","cplace",r.place));
-      top.append(el("span","pill "+(isDc?"dc":"ac"),TYPE_LABEL[r.type]));
-      const main=el("div","cmain"); main.append(el("span","csoc",r.start+"% → "+r.end+"%"), el("span","ckwh","+"+nf(r.added,1)+" kWh"));
-      const bar=el("div","cbar"), fill=el("span",isDc?"dc":"");
-      fill.style.left=r.start+"%"; fill.style.width=Math.max(1,r.end-r.start)+"%"; bar.append(fill);
-      sum.append(top,main,bar);
-      // the drive that ended at this charge
-      const kmkwh = r.carKmKwh!=null ? r.carKmKwh : r.calcKmKwh;
-      const dp=[];
-      if(r.km!=null) dp.push(nf(r.km)+" km"); else if(r.tripKm!=null) dp.push(nf(r.tripKm)+" km");
-      if(kmkwh!=null) dp.push(nf(kmkwh,1)+" km/kWh");
-      if(r.rangeRatio!=null) dp.push(Math.round(r.rangeRatio*100)+"% of range");
-      if(dp.length){ const dr=el("div","cdrive"); dr.append(el("span","clbl","Drive before"), document.createTextNode(dp.join(" · "))); sum.append(dr); }
-      if(r.flags.length){ const fl=el("div","flags"); r.flags.forEach(f=>fl.append(el("span","flag",f))); sum.append(fl); }
-      it.append(sum);
-      // details, shown on tap
-      const rows=[];
-      if(r.rangeStart!=null || r.rangeEnd!=null) rows.push(["Range", (r.rangeStart??"?")+" → "+(r.rangeEnd??"?")+" km"]);
-      if(r.odo!=null) rows.push(["Odometer", nf(r.odo)+" km"]);
-      if(r.powerKw!=null) rows.push(["Charger power", r.powerKw+" kW"]);
-      if(r.meterKwh!=null) rows.push(["From charger", r.meterKwh+" kWh"+(r.eff!=null?" ("+Math.round(r.eff*100)+"% efficient)":"")]);
-      if(r.costCalc!=null) rows.push(["Cost", "₹"+nf(r.costCalc)+(r.meterKwh?" (₹"+nf(r.costCalc/r.meterKwh,1)+"/kWh)":"")]);
-      if(r.km!=null) rows.push(["Driven since last", nf(r.km)+" km"+(r.calcKmKwh!=null?" · "+nf(r.calcKmKwh,1)+" km/kWh by SoC":"")]);
-      if(r.carKmKwh!=null) rows.push(["Car's figure", r.carKmKwh+" km/kWh"+(r.tripKm!=null?" over "+nf(r.tripKm)+" km":"")]);
-      if(r.rangeRatio!=null) rows.push(["Range check", "used "+nf(r.rangeShown)+" km of range, drove "+nf(r.rangeDriven)+" km"]);
-      if(r.tempC!=null) rows.push(["Outside", r.tempC+" °C"]);
-      if(r.note) rows.push(["Note", r.note]);
-      const body=el("div","cbody");
-      if(rows.length){ const dl=el("dl","cgrid"); rows.forEach(([k,v])=>dl.append(el("dt","",k), el("dd","",v))); body.append(dl); }
-      const acts=el("div","row");
-      const e=el("button","btn ghost sm","Edit"); e.type="button"; e.onclick=()=>startEdit(r.id);
-      const del=delButton(()=>{ S.data.sessions=S.data.sessions.filter(s=>s.id!==r.id); if(S.editId===r.id) resetForm(); persist(); renderAll(); });
-      acts.append(e, del); body.append(acts); it.append(body);
-      box.append(it);
+    const counts={
+      all:rows.length,
+      ac:rows.filter(r=>r.type!=="dc").length,
+      dc:rows.filter(r=>r.type==="dc").length,
+      flagged:rows.filter(r=>r.flags.length>0).length
+    };
+    [["all","All"],["ac","AC"],["dc","DC"],["flagged","Flagged"]].forEach(([key,label])=>{
+      const b=el("button","fbtn",label+" ("+counts[key]+")");
+      b.type="button"; b.setAttribute("aria-pressed", S.filter===key?"true":"false");
+      b.onclick=()=>{ S.filter=key; S.openMonths=null; renderList(rows); };
+      fbox.append(b);
     });
-    $("moreBtn").hidden = desc.length<=S.shown;
+    const filtered = rows.filter(r=>
+      S.filter==="all" ? true :
+      S.filter==="ac" ? r.type!=="dc" :
+      S.filter==="dc" ? r.type==="dc" :
+      r.flags.length>0
+    );
+    if(!filtered.length){
+      const p=el("p","empty","No "+S.filter+" charges.");
+      box.append(p); return;
+    }
+    const desc = filtered.slice().reverse();
+    const thisYear=new Date().getFullYear();
+    const groups=[], byKey=new Map();
+    desc.forEach(r=>{
+      const d=parseTs(r.ts);
+      const key=isNaN(d)?"unknown":d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+      const label=isNaN(d)?"Other":d.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+      let g=byKey.get(key);
+      if(!g){ g={key,label,items:[]}; byKey.set(key,g); groups.push(g); }
+      g.items.push(r);
+    });
+    if(!S.openMonths){
+      S.openMonths=new Set(S.filter==="all" ? [groups[0].key] : groups.map(g=>g.key));
+    }
+    groups.forEach(g=>{
+      const mg=el("details","mgroup");
+      if(S.openMonths.has(g.key)) mg.open=true;
+      mg.ontoggle=()=>{ if(mg.open) S.openMonths.add(g.key); else S.openMonths.delete(g.key); };
+      const mhead=el("summary","mhead");
+      const kwhSum=g.items.reduce((s,r)=>s+r.added,0);
+      const kmSum=g.items.reduce((s,r)=>s+(r.km!=null?r.km:0),0);
+      const metaParts=[g.items.length+(g.items.length===1?" charge":" charges"), "+"+nf(kwhSum,0)+" kWh"];
+      if(kmSum>0) metaParts.push(nf(kmSum)+" km");
+      mhead.append(el("span","mtitle",g.label), el("span","mmeta",metaParts.join(" · ")));
+      const mbody=el("div","mbody");
+      g.items.forEach(r=>{
+        const d=parseTs(r.ts), isDc=r.type==="dc";
+        const when = isNaN(d) ? r.ts : d.toLocaleDateString("en-IN",{day:"numeric",month:"short",...(d.getFullYear()!==thisYear?{year:"numeric"}:{})})+" · "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+        const it=el("details","citem"), sum=el("summary");
+        const top=el("div","ctop"); top.append(el("span","cdate",when));
+        if(r.place) top.append(el("span","cplace",r.place));
+        top.append(el("span","pill "+(isDc?"dc":"ac"),TYPE_LABEL[r.type]));
+        const main=el("div","cmain"); main.append(el("span","csoc",r.start+"% → "+r.end+"%"), el("span","ckwh","+"+nf(r.added,1)+" kWh"));
+        const bar=el("div","cbar"), fill=el("span",isDc?"dc":"");
+        fill.style.left=r.start+"%"; fill.style.width=Math.max(1,r.end-r.start)+"%"; bar.append(fill);
+        sum.append(top,main,bar);
+        // the drive that ended at this charge
+        const kmkwh = r.carKmKwh!=null ? r.carKmKwh : r.calcKmKwh;
+        const dp=[];
+        if(r.km!=null) dp.push(nf(r.km)+" km"); else if(r.tripKm!=null) dp.push(nf(r.tripKm)+" km");
+        if(kmkwh!=null) dp.push(nf(kmkwh,1)+" km/kWh");
+        if(r.rangeRatio!=null) dp.push(Math.round(r.rangeRatio*100)+"% of range");
+        if(dp.length){ const dr=el("div","cdrive"); dr.append(el("span","clbl","Drive before"), document.createTextNode(dp.join(" · "))); sum.append(dr); }
+        if(r.flags.length){ const fl=el("div","flags"); r.flags.forEach(f=>fl.append(el("span","flag",f))); sum.append(fl); }
+        it.append(sum);
+        // details, shown on tap
+        const drows=[];
+        if(r.rangeStart!=null || r.rangeEnd!=null) drows.push(["Range", (r.rangeStart??"?")+" → "+(r.rangeEnd??"?")+" km"]);
+        if(r.odo!=null) drows.push(["Odometer", nf(r.odo)+" km"]);
+        if(r.powerKw!=null) drows.push(["Charger power", r.powerKw+" kW"]);
+        if(r.meterKwh!=null) drows.push(["From charger", r.meterKwh+" kWh"+(r.eff!=null?" ("+Math.round(r.eff*100)+"% efficient)":"")]);
+        if(r.costCalc!=null) drows.push(["Cost", "₹"+nf(r.costCalc)+(r.meterKwh?" (₹"+nf(r.costCalc/r.meterKwh,1)+"/kWh)":"")]);
+        if(r.km!=null) drows.push(["Driven since last", nf(r.km)+" km"+(r.calcKmKwh!=null?" · "+nf(r.calcKmKwh,1)+" km/kWh by SoC":"")]);
+        if(r.carKmKwh!=null) drows.push(["Car's figure", r.carKmKwh+" km/kWh"+(r.tripKm!=null?" over "+nf(r.tripKm)+" km":"")]);
+        if(r.rangeRatio!=null) drows.push(["Range check", "used "+nf(r.rangeShown)+" km of range, drove "+nf(r.rangeDriven)+" km"]);
+        if(r.tempC!=null) drows.push(["Outside", r.tempC+" °C"]);
+        if(r.note) drows.push(["Note", r.note]);
+        const body=el("div","cbody");
+        if(drows.length){ const dl=el("dl","cgrid"); drows.forEach(([k,v])=>dl.append(el("dt","",k), el("dd","",v))); body.append(dl); }
+        const acts=el("div","row");
+        const e=el("button","btn ghost sm","Edit"); e.type="button"; e.onclick=()=>startEdit(r.id);
+        const del=delButton(()=>{ S.data.sessions=S.data.sessions.filter(s=>s.id!==r.id); if(S.editId===r.id) resetForm(); persist(); renderAll(); });
+        acts.append(e, del); body.append(acts); it.append(body);
+        mbody.append(it);
+      });
+      mg.append(mhead, mbody);
+      box.append(mg);
+    });
   }
-  $("moreBtn").onclick=()=>{ S.shown+=40; renderAll(); };
 
   function renderSohList(){
     const box=$("sohList"); box.replaceChildren();
@@ -708,8 +799,13 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(!S.editId && typeVal()==="dc" && +$("end").value>80) $("end").value=80;
     updatePreview();
   }));
+  document.querySelectorAll(".stepbtn").forEach(b=>b.addEventListener("click",()=>{
+    const inp=$(b.dataset.for), d=+b.dataset.d;
+    inp.value=Math.max(0,Math.min(100,(+inp.value||0)+d));
+    updatePreview(); saveDraft();
+  }));
   document.querySelectorAll(".quick").forEach(q=>q.addEventListener("click",e=>{
-    const v=e.target.dataset && e.target.dataset.v; if(v==null) return; $(q.dataset.for).value=v; updatePreview();
+    const v=e.target.dataset && e.target.dataset.v; if(v==null) return; $(q.dataset.for).value=v; updatePreview(); saveDraft();
   }));
   function lastOdo(){ const odos=[...S.data.sessions.map(s=>s.odo), ...S.data.soh.map(s=>s.odo)].filter(v=>v!=null); return odos.length?Math.max(...odos):null; }
   function resetForm(keepDraft){
@@ -736,8 +832,9 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     const out = {}; let m;
     if((m=t.match(/(\d{1,2}[.,]\d)\s*km\s*\/\s*kwh/i))) out.kmkwh = +m[1].replace(",",".");
     if((m=t.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*kw(?![a-z])/i))) out.powerKw = +m[1].replace(",",".");
-    if((m=t.match(/(-?\d{1,2})\s*(?:°\s*c|℃|º\s*c)/i))) out.tempC = +m[1];
+    if((m=t.match(/(?:^|[\s(])(-?\d{1,2})\s*(?:[°º*•·]?\s*c|℃)(?=$|[\s.,;)])/i))) out.tempC = +m[1];
     if((m=t.match(/(\d{1,2})\s*h\s*(\d{1,2})\s*m(?![a-z])/i))) out.remainMin = (+m[1])*60 + (+m[2]);
+    if((m=t.match(/\b(home|office|public)\b/i))) out.place = m[1][0].toUpperCase()+m[1].slice(1).toLowerCase();
     // SoC: the charging bolt is often read as a leading "4" (21% -> "421%")
     const socRe=/(\d{1,4})\s*%/g;
     while((m=socRe.exec(t))){
@@ -762,7 +859,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(odo!=null){ rest.splice(rest.indexOf(odo),1); out.odo=odo; }
     const range=rest.find(v=>v<=650); if(range!=null) out.range=range;
     if(out.range==null && t.trim().length<=40){
-      const bare=t.replace(/\d+(?:[.,]\d+)?\s*(?:%|km|kw|°|℃|h\b|m\b)/gi," ").match(/\b\d{1,3}\b/g);
+      const bare=t.replace(/-?\d+(?:[.,]\d+)?\s*(?:%|km|kw|[°º*•·]?\s*c\b|°|℃|h\b|m\b)/gi," ").match(/\b\d{1,3}\b/g);
       let cand=(bare||[]).map(Number).filter(v=>v<=650 && v!==out.odo);
       if(out.soc==null && cand.length>=2 && cand[0]<=100){ out.soc=cand[0]; cand=cand.slice(1); }
       cand=cand.filter(v=>v>=5);
@@ -776,25 +873,60 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     return null;
   }
   const fmtMin = n => Math.floor(n/60)+"h "+pad(n%60)+"m";
+  function stepFields(cur){
+    if(cur===0) return ["soc","range","odo","kmkwh","tripKm","tempC"];
+    if(cur===1){
+      const base=["powerKw","remainMin"];
+      if(!S.steps.includes(0) && X.get("rangeStart")==null) base.push("soc","range");
+      if($("odo").value==="") base.push("odo");
+      if(X.get("tempC")==null) base.push("tempC");
+      return base;
+    }
+    if(cur===2){
+      const base=["soc","range"];
+      if($("odo").value==="") base.push("odo");
+      if(X.get("tempC")==null) base.push("tempC");
+      return base;
+    }
+    return [];
+  }
+  function chipText(k,p){
+    if(k==="soc") return p&&p.soc!=null ? "SoC "+p.soc+"%" : "SoC —%";
+    if(k==="range") return p&&p.range!=null ? "Range "+p.range+" km" : "Range — km";
+    if(k==="odo") return p&&p.odo!=null ? "Odo "+nf(p.odo)+" km" : "Odo — km";
+    if(k==="powerKw") return p&&p.powerKw!=null ? p.powerKw+" kW "+(p.powerKw>25?"(DC)":"(AC)") : "Power — kW";
+    if(k==="remainMin"){
+      if(p&&p.remainMin!=null){ const d=new Date(Date.now()+p.remainMin*60000); return "Full in "+fmtMin(p.remainMin)+" (~"+pad(d.getHours())+":"+pad(d.getMinutes())+")"; }
+      return "Time left —";
+    }
+    if(k==="kmkwh") return p&&nz(p.kmkwh) ? "Car "+p.kmkwh+" km/kWh" : "Car — km/kWh";
+    if(k==="tripKm") return p&&nz(p.tripKm) ? "Trip "+p.tripKm+" km" : "Trip — km";
+    if(k==="tempC") return p&&p.tempC!=null ? p.tempC+" °C" : "Temp — °C";
+    if(k==="place") return p&&p.place ? "Place "+p.place : "";
+    return "";
+  }
+  function hasChipVal(k,p){
+    if(!p) return false;
+    if(k==="kmkwh") return nz(p.kmkwh);
+    if(k==="tripKm") return nz(p.tripKm);
+    return p[k]!=null;
+  }
   function renderScan(){
+    renderSteps();
     const box=$("scanChips"); box.replaceChildren();
     const p=S.scan, txt=$("scanText").value.trim();
     const add=(t,cls)=>{ const c=document.createElement("span"); c.className="chip"+(cls?" "+cls:""); c.textContent=t; box.append(c); };
     const any = p && Object.keys(p).length;
-    if(txt && !any) add("No readings found. Get the numbers to fill the frame and try again.","miss");
+    const cur = S.editId ? null : S.cur;
+    const expected = cur!=null ? stepFields(cur) : [];
+    const shownKeys = new Set(expected);
+    expected.forEach(k=>add(chipText(k,p), hasChipVal(k,p)?"":"miss"));
     if(any){
-      if(p.soc!=null) add("SoC "+p.soc+"%");
-      if(p.range!=null) add("Range "+p.range+" km");
-      if(p.odo!=null) add("Odo "+nf(p.odo)+" km");
-      if(p.powerKw!=null) add(p.powerKw+" kW "+(p.powerKw>25?"(DC)":"(AC)"));
-      if(p.remainMin!=null){ const d=new Date(Date.now()+p.remainMin*60000); add("Full in "+fmtMin(p.remainMin)+" (~"+pad(d.getHours())+":"+pad(d.getMinutes())+")"); }
-      if(p.kmkwh!=null) add("Car "+p.kmkwh+" km/kWh");
-      if(p.tripKm!=null) add("Trip "+p.tripKm+" km");
-      if(p.tempC!=null) add(p.tempC+" °C");
-      const miss=[]; if(p.soc==null) miss.push("SoC %"); if(p.range==null) miss.push("range");
-      if(miss.length) add("No "+miss.join(" or ")+" yet. Scan again to add it; new text is added below.","miss");
+      ["soc","range","odo","powerKw","remainMin","kmkwh","tripKm","tempC","place"].forEach(k=>{
+        if(!shownKeys.has(k) && hasChipVal(k,p)) add(chipText(k,p));
+      });
     }
-    renderSteps(any);
+    if(txt && !any) add("No readings found. Get the numbers to fill the frame and try again.","miss");
   }
   const STEP_NAMES=["Before plug\u2011in","Charging started","Charge done"];
   const STEP_HINT=["Scan the cluster after parking","Scan the charging screen","Scan the cluster after unplugging"];
@@ -817,7 +949,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(!S.steps.includes(i)) S.steps.push(i);
     S.cur = nextStep(i); S.allDone = S.cur===undefined; renderSteps();
   }
-  document.querySelectorAll(".scanbtns [data-step]").forEach(b=>b.onclick=()=>{ S.cur=+b.dataset.step; S.allDone=false; renderSteps(); saveDraft(); });
+  document.querySelectorAll(".scanbtns [data-step]").forEach(b=>b.onclick=()=>{ S.cur=+b.dataset.step; S.allDone=false; renderScan(); saveDraft(); });
   const FILL=[];
   $("fillBtn").onclick=()=>{ const c=S.editId?null:S.cur; if(c!=null && FILL[c]) FILL[c](); };
   function clearScan(){ $("scanText").value=""; S.prevScan=""; S.scan=null; renderScan(); }
@@ -859,6 +991,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     const msg=$("formMsg"); msg.className="status ok"; msg.textContent=msgText;
     keepLastScan(which); clearScan(); renderExtra(); updatePreview(); saveDraft();
   }
+  function setPlace(p){
+    if(!p.place) return;
+    $("place").value=p.place;
+    if(p.place==="Public" && typeVal()==="ac_home") $("t-pub").checked=true;
+  }
   // 1: parked, before plugging in. Trip and km/kWh still describe the drive since the last charge.
   FILL[0]=()=>{
     const p=S.scan; if(!p) return;
@@ -868,7 +1005,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(nz(p.kmkwh)) X.set('carKmKwh',p.kmkwh);
     if(nz(p.tripKm)) X.set('tripKm',p.tripKm);
     if(p.tempC!=null) X.set('tempC',p.tempC);
-    setPower(p);
+    setPower(p); setPlace(p);
     if(!S.editId) $("ts").value=nowLocal();
     markStep(0); afterFill("before plug-in","Drive since last charge saved. Next: scan the charging screen after you plug in.");
   };
@@ -879,7 +1016,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(p.soc!=null && !arrived) $("start").value=p.soc;
     if(p.range!=null && !arrived) X.set('rangeStart',p.range);
     if(p.odo!=null && $("odo").value==="") $("odo").value=p.odo;
-    setPower(p);
+    setPower(p); setPlace(p);
     if(nz(p.kmkwh) && X.get('carKmKwh')==null) X.set('carKmKwh',p.kmkwh);
     if(nz(p.tripKm) && X.get('tripKm')==null) X.set('tripKm',p.tripKm);
     if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
@@ -894,6 +1031,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
     if(p.range!=null) X.set('rangeEnd',p.range);
     if(p.powerKw!=null && X.get('powerKw')==null) setPower(p);
     if(p.tempC!=null && X.get('tempC')==null) X.set('tempC',p.tempC);
+    setPlace(p);
     const msg=$("formMsg"); msg.className="status ok"; msg.textContent="End filled. Check and save.";
     markStep(2); keepLastScan("charge done"); clearScan(); renderExtra(); updatePreview(); saveDraft();
   };
